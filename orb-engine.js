@@ -117,12 +117,23 @@ function getCurrentChapter() {
   return gameState.chapters[gameState.chapterIndex];
 }
 
+// Group mode: a stage lasts a number of ROUNDS (turns per player), so three
+// friends and six friends both get the same depth per stage. Fixed turn
+// counts made suggestive end after ~2 prompts per person (host playtest).
+var GROUP_ROUNDS_PER_STAGE = { personal: 3, playful: 3, flirty: 3, suggestive: 4, intimate: 4, erotic: 4, taboo: 5 };
+var GROUP_STAGE_TURNS_CAP = 24;
 function getChapterConfig(chapter) {
   var base = CHAPTER_CONFIG[chapter] || CHAPTER_CONFIG.playful;
   // In couples mode, use longer stage durations so the game doesn't rush
   if (isCouplesMode() && typeof COUPLES_CHAPTER_CONFIG !== "undefined" && COUPLES_CHAPTER_CONFIG[chapter]) {
     var override = COUPLES_CHAPTER_CONFIG[chapter];
     return Object.assign({}, base, override);
+  }
+  var players = (gameState.players || []).length;
+  if (players >= 3) {
+    var rounds = GROUP_ROUNDS_PER_STAGE[chapter] || 3;
+    var turns = Math.min(GROUP_STAGE_TURNS_CAP, Math.max(base.turnsToAdvance, rounds * players));
+    if (turns !== base.turnsToAdvance) return Object.assign({}, base, { turnsToAdvance: turns });
   }
   return base;
 }
@@ -2253,7 +2264,11 @@ function injectPromptText(text, player, target) {
 
 function renderPrompt(prompt, player, target) {
   var text = injectPromptText(prompt, player, target);
-  if (promptTextEl) promptTextEl.textContent = text;
+  if (promptTextEl) {
+    promptTextEl.textContent = text;
+    // "Click to begin" affordance from the idle screen must not linger as a tooltip
+    promptTextEl.removeAttribute("title"); promptTextEl.removeAttribute("role"); promptTextEl.style.cursor = "";
+  }
 
   if (metaTextEl) {
     var parts = [
