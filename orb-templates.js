@@ -230,8 +230,10 @@ const CHAPTER_CONFIG = {
   flirty:     { order: ["setup", "interaction", "build", "action", "interaction", "peak", "transition"], turnsToAdvance: 8,  chainChance: 0.22, spinnerChance: 0.14, dareBias: 0.40 },
   suggestive: { order: ["setup", "interaction", "build", "action", "build", "peak", "transition"],       turnsToAdvance: 8,  chainChance: 0.32, spinnerChance: 0.20, dareBias: 0.55 },
   intimate:   { order: ["setup", "interaction", "build", "action", "build", "peak", "transition"],       turnsToAdvance: 9,  chainChance: 0.35, spinnerChance: 0.22, dareBias: 0.60 },
-  erotic:     { order: ["setup", "build", "action", "build", "peak", "action", "transition"],            turnsToAdvance: 10, chainChance: 0.55, spinnerChance: 0.40, dareBias: 0.82 },
-  taboo:      { order: ["setup", "build", "action", "peak", "action", "peak", "transition"],             turnsToAdvance: 12, chainChance: 0.85, spinnerChance: 0.45, dareBias: 0.92 }
+  // Erotic/taboo: no "setup" slot after the stage opener and no "transition"
+  // lull — those roles hold the softest prompts and broke the momentum (host).
+  erotic:     { order: ["setup", "build", "action", "peak", "action", "build", "peak"],                  turnsToAdvance: 10, chainChance: 0.55, spinnerChance: 0.40, dareBias: 0.85 },
+  taboo:      { order: ["build", "action", "peak", "action", "peak", "action", "peak"],                  turnsToAdvance: 12, chainChance: 0.85, spinnerChance: 0.45, dareBias: 0.92 }
 };
 
 // Couples mode: longer stages since only 2 players alternate (each turn = 1 player, so double the turns)

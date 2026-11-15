@@ -1188,13 +1188,13 @@ function getPromptUndressInfo(prompt) {
   var t = prompt.text.toLowerCase();
   // Must describe an act of undressing...
   // "take off your shirt" and the split form "take the top off your back" both count
-  if (!/\b(undress|strip|take off|takes off|peel off|slip out of|remove)\b|\broll\b[^.]{0,40}\b(stockings?|tights)\b[^.]{0,20}\b(down|off)\b|\b(stockings?|tights)\b[^.]{0,80}\b(off|down)\b|\btakes?\s+(?:the|your|their|\{target\}'s)\s+(?:top|shirt|blouse|bra|pants|trousers|dress|skirt|underwear|shoes?|socks?)\s+off\b/.test(t)) return null;
+  if (!/\b(undress(?:es)?|strips?|takes? off|peels? off|slips? out of|removes?)\b|\broll\b[^.]{0,40}\b(stockings?|tights)\b[^.]{0,20}\b(down|off)\b|\b(stockings?|tights)\b[^.]{0,80}\b(off|down)\b|\btakes?\s+(?:the|your|their|\{target\}'s)\s+(?:top|shirt|blouse|bra|pants|trousers|dress|skirt|underwear|shoes?|socks?)\s+off\b/.test(t)) return null;
   // ...and reference a garment / nudity (so "remove the blindfold" doesn't match).
   if (!/\b(undress|strip|naked|nude|layer|clothes|clothing|shirt|top|blouse|bra|pants|trousers|dress|skirt|shorts|underwear|underthings|piece|garment|shoes?|socks?|stockings?|tights|belt|jewelry|bracelet)\b/.test(t)) return null;
   // Who gets undressed? "{actor}, undress {target}" / "make {target} strip" -> the target.
   // "you and {target} each remove..." -> both. Otherwise the actor.
   var subject = "actor";
-  if (/\b(each|both)\b[^.]{0,40}\b(remove|take off|strip|undress)|\b(remove|take off|strip|undress)\b[^.]{0,25}\beach\b/.test(t)) {
+  if (/\b(each|both|everyone)\b[^.]{0,40}\b(removes?|takes? off|strips?|undress(?:es)?)|\b(removes?|takes? off|strips?|undress(?:es)?)\b[^.]{0,25}\beach\b/.test(t)) {
     subject = "both";
   } else if (/\b(piece|item|article|layer)\s+of\s+(your|my)\b|\b(remove|take off|strip|peel off)\b[^.]{0,25}\byour\s+(own\s+)?(clothing|clothes|shirt|top|blouse|bra|pants|trousers|dress|skirt|shorts|underwear|shoes?|socks?|belt|jewelry)\b/.test(t)) {
     subject = "actor"; // "let {target} remove one piece of YOUR clothing" — the actor loses the layer
@@ -1300,10 +1300,18 @@ function wardrobeChoices(name, chapter) {
   var num = chapterNumber(chapter);
   return wardrobeFor(name).filter(function(w) { return w.floor <= num; });
 }
-// Lyra's pick: the next layer in order.
+// Lyra's pick: the next layer in order. From erotic on, a real garment comes
+// before any accessory still hanging around (no "slow strip" of socks when
+// the room is nearly naked).
 function nextWardrobeItem(name, chapter) {
+  if (isFullyUndressed(name)) return null; // naked with shoes on is still naked
   var avail = wardrobeChoices(name, chapter);
-  return avail.length ? avail[0] : null;
+  if (!avail.length) return null;
+  if (chapterNumber(chapter) >= 6) {
+    var garment = avail.filter(function(w) { return w.floor >= 5; })[0];
+    if (garment) return garment;
+  }
+  return avail[0];
 }
 // From erotic on, the one doing the removing chooses among the next three.
 var UNDRESS_CHOICE_FROM = 6;
@@ -1354,6 +1362,8 @@ function removeStageLayers(name) {
 function undressSubjects(prompt, actorName, targetName, info) {
   info = info || getPromptUndressInfo(prompt);
   if (!info) return [];
+  // Group dares ("each of you removes one item"): everyone at the table
+  if (prompt.type === "group") return gameState.players.map(function(p) { return p.name; });
   if (info.subject === "actor") return [actorName];
   var resolved = targetName || ((gameState.lastResolvedTarget && gameState.lastResolvedTarget !== actorName) ? gameState.lastResolvedTarget : null);
   if (!resolved) { var others = getOtherPlayerNames(actorName); resolved = others.length === 1 ? others[0] : null; }
@@ -1369,6 +1379,11 @@ function clothingContradiction(prompt, actorName) {
   if (typeof OrbStory !== "undefined" && OrbStory.promptAllowed && !OrbStory.promptAllowed(prompt, actorName)) return true;
   var info = getPromptUndressInfo(prompt);
   if (!info) return false;
+  // Group undress: fine as long as at least two players still have a layer to give
+  if (prompt.type === "group") {
+    var able = gameState.players.filter(function(p) { return !undressBlockedFor(prompt, p.name, info); });
+    return able.length < 2;
+  }
   if (info.subject === "actor" || info.subject === "both") {
     if (undressBlockedFor(prompt, actorName, info)) return true;
     if (info.subject === "actor") return false;
@@ -1412,10 +1427,16 @@ function undressRemover(prompt, actorName, subjectName) {
 // coming off ("First, Grecia — top off.") and records it on DONE. Below
 // intimate the ladder says clothed, so nothing is added (and such prompts
 // should not exist there).
+// `from`: the stage from which the area must be bare (default intimate = 5).
+// Shoulders/back/neck massages stay over the shirt at intimate and go skin-on
+// from erotic. `bare` lists the covering items whose removal makes the area
+// bare — used to say "his bare shoulders" once they are.
 var SKIN_AREAS = [
-  { re: /\b(nipples?|breasts?)\b/, items: ["top", "bra"] },
-  { re: /\b(chest|stomach|belly|navel|abs|torso|lower back|bare back|spine)\b/, items: ["top"] },
-  { re: /\b(inner thighs?|thighs?)\b/, items: ["pants"] }
+  { re: /\b(nipples?|breasts?)\b/, items: ["top", "bra"], from: 5 },
+  { re: /\b(chest|stomach|belly|navel|abs|torso|lower back|spine)\b/, items: ["top"], from: 5 },
+  { re: /\b(inner thighs?|thighs?)\b/, items: ["pants"], from: 5 },
+  { re: /\b(shoulders?|shoulder blades|upper back)\b/, items: ["top"], from: 6 },
+  { re: /(?:\b(?:his|her|their|your)|\{target\}'s)\s+(back)\b/, items: ["top"], from: 6, group: 1 }
 ];
 function skinRequirements(prompt, actorName, targetName) {
   if (!prompt || prompt.promptType !== "dare" || !prompt.text) return null;
@@ -1423,10 +1444,12 @@ function skinRequirements(prompt, actorName, targetName) {
   var t = prompt.text.toLowerCase();
   var req = {};
   SKIN_AREAS.forEach(function(a) {
+    if ((a.from || 5) > chapterNumber()) return;
     var m = a.re.exec(t);
     if (!m) return;
     // Whose body? Look at the words right before the area.
-    var before = t.slice(Math.max(0, m.index - 40), m.index);
+    var areaStart = a.group ? m.index + m[0].length - m[a.group].length : m.index;
+    var before = t.slice(Math.max(0, areaStart - 40), areaStart);
     var who = /\{target\}'s\s*$|\b(their|her|his)\s*$/.test(before) ? targetName : (/\byour\s*$/.test(before) ? actorName : null);
     if (!who) return;
     req[who] = req[who] || [];
@@ -1434,7 +1457,66 @@ function skinRequirements(prompt, actorName, targetName) {
   });
   return Object.keys(req).length ? req : null;
 }
+// Once an area is uncovered, say so: "hands on his shoulders" → "on his bare
+// shoulders". Female chest counts as bare only without the bra; legs only
+// without pants (and stockings, if any). Runs from intimate on, dares only.
+var BARE_AREAS_EN = [
+  { re: /(\b(?:his|her|their|your)|\{target\}'s)\s+(shoulders?|back|upper back|lower back|spine|chest|stomach|belly|torso)\b/gi, needs: function(g) { return g === "chest" || g === "torso" ? ["top", "bra?"] : ["top"]; } },
+  { re: /(\b(?:his|her|their|your)|\{target\}'s)\s+(thighs?|legs?)\b/gi, needs: function() { return ["pants", "stockings?"]; } }
+];
+var BARE_AREAS_ES = [
+  { re: /\b(sus|tus|su|tu)\s+(hombros|espalda|pecho|vientre|torso|muslos|piernas)\b/gi }
+];
+var BARE_ES = { hombros: "hombros desnudos", espalda: "espalda desnuda", pecho: "pecho desnudo", vientre: "vientre desnudo", torso: "torso desnudo", muslos: "muslos desnudos", piernas: "piernas desnudas" };
+function areaIsBare(name, needs) {
+  var p = getPlayerByName(name);
+  var removed = removedItems(name);
+  var decl = wardrobeDeclared(name);
+  for (var i = 0; i < needs.length; i++) {
+    var it = needs[i];
+    var optional = /\?$/.test(it);
+    if (optional) it = it.slice(0, -1);
+    if (it === "bra" && !(p && p.gender === "female")) continue;
+    if (it === "stockings" && decl.present.indexOf("stockings") < 0) continue;
+    if (decl.absent.indexOf(it) >= 0) continue; // never worn tonight
+    if (removed.indexOf(it) < 0) return false;
+  }
+  return true;
+}
+function markBareAreas(text, actorName, targetName) {
+  if (chapterNumber() < 5) return text;
+  if (GAME_LANG === "es") {
+    return text.replace(BARE_AREAS_ES[0].re, function(m, poss, area) {
+      var who = /^t/.test(poss) ? actorName : targetName;
+      if (!who) return m;
+      var needs = (area === "pecho" || area === "torso") ? ["top", "bra?"] : (area === "muslos" || area === "piernas") ? ["pants", "stockings?"] : ["top"];
+      if (!areaIsBare(who, needs)) return m;
+      if (/desnud/.test(m)) return m;
+      return poss + " " + BARE_ES[area];
+    });
+  }
+  BARE_AREAS_EN.forEach(function(a) {
+    text = text.replace(a.re, function(m, poss, area) {
+      var who = /^your$/i.test(poss) ? actorName : targetName;
+      if (!who) return m;
+      if (!areaIsBare(who, a.needs(area.toLowerCase()))) return m;
+      if (/\bbare\b/i.test(m)) return m;
+      return poss + " bare " + area;
+    });
+  });
+  return text.replace(/\bbare bare\b/gi, "bare");
+}
+
 function prepareSkinPrompt(prompt, actorName, targetName) {
+  var baseText = getPromptText(prompt);
+  var marked = (prompt && prompt.promptType === "dare") ? markBareAreas(baseText, actorName, targetName) : baseText;
+  if (marked !== baseText) {
+    var c0 = {};
+    Object.keys(prompt).forEach(function(k) { c0[k] = prompt[k]; });
+    c0.text = marked; c0._textResolved = true;
+    if (!c0._undressInfo) c0._undressInfo = getPromptUndressInfo(prompt);
+    prompt = c0;
+  }
   var req = skinRequirements(prompt, actorName, targetName);
   if (!req) return prompt;
   var num = chapterNumber();
@@ -1480,13 +1562,30 @@ function specifyUndressPrompt(prompt, actorName, targetName) {
   if (!subjects.length) return prompt;
   var chapter = getCurrentChapter();
   var items = {};
+  var es = GAME_LANG === "es";
+  var text = getPromptText(prompt);
+  if (prompt.type === "group") {
+    // Lyra names a layer per player; players with nothing left are excused by name
+    var parts = [], bare = [];
+    subjects.forEach(function(nm) {
+      var wg = undressBlockedFor(prompt, nm, info) ? null : nextWardrobeItem(nm, chapter);
+      if (wg) { items[nm] = wg; parts.push(capitalize(nm) + ": " + (es ? (wg.esPlural ? "tus " : "tu ") + wg.es : "your " + wg.en)); }
+      else bare.push(capitalize(nm));
+    });
+    if (!parts.length) return prompt;
+    text += es ? " Lyra elige — " + parts.join(". ") + "." : " Lyra chooses — " + parts.join(". ") + ".";
+    if (bare.length) text += es ? " " + bare.join(", ") + ": no te queda nada que dar. Sirve las copas." : " " + bare.join(", ") + ": nothing left to give. Pour the drinks.";
+    var cg = {};
+    Object.keys(prompt).forEach(function(k) { cg[k] = prompt[k]; });
+    cg.text = text; cg._textResolved = true; cg._undressInfo = info; cg._undressItems = {};
+    Object.keys(items).forEach(function(n) { cg._undressItems[n] = items[n].item; });
+    return cg;
+  }
   for (var i = 0; i < subjects.length; i++) {
     var w = nextWardrobeItem(subjects[i], chapter);
     if (!w) return prompt; // nothing valid: selection should have blocked this; leave text alone
     items[subjects[i]] = w;
   }
-  var es = GAME_LANG === "es";
-  var text = getPromptText(prompt);
   // Erotic+: single subject gets up to three layers to choose from; whoever
   // removes the clothing picks, and a "which one came off?" step records it.
   var choices = null;
@@ -1494,7 +1593,7 @@ function specifyUndressPrompt(prompt, actorName, targetName) {
     var all = wardrobeChoices(subjects[0], chapter);
     // Erotic+: leftover accessories (shoes, jewelry...) stop padding the list once real garments remain
     var garments = all.filter(function(w) { return w.floor >= 5; });
-    var opts = (garments.length >= 2 ? garments : all).slice(0, 3);
+    var opts = (garments.length ? garments : all).slice(0, 3);
     if (opts.length > 1) choices = opts;
   }
   // "your jewelry, belt or top" (possessive once in English; Spanish repeats it for agreement)
@@ -1602,6 +1701,8 @@ function recordClothingFromPrompt(prompt, actorName) {
     } else if (item) {
       if (list.indexOf(item) < 0) list.push(item);
       if (item === "underwear") gameState.memory.fullyUndressed[name] = true;
+    } else if (prompt.type === "group" && prompt._undressItems && !prompt._undressItems[name]) {
+      return; // excused by name: nothing left to give
     } else {
       var w = nextWardrobeItem(name, getCurrentChapter()) || wardrobeFor(name)[0];
       if (w) list.push(w.item); else gameState.memory.fullyUndressed[name] = true;
@@ -1639,6 +1740,8 @@ function selectPromptByRole(chapter, role) {
   var antiRepeatType = null;
   if (lastTypes.length === 2 && lastTypes[0] === lastTypes[1] && lastTypes[0] && pref === "mixed") {
     antiRepeatType = (lastTypes[0] === "truth") ? "dare" : "truth";
+    // Erotic/taboo with the room running hot: dare streaks are the point
+    if (antiRepeatType === "truth" && chapterNumber(chapter) >= 6 && gameState.momentum >= 6) antiRepeatType = null;
   }
 
   // Primary pool: match chapter + role + type preference + not recently used + gender match
@@ -1667,6 +1770,18 @@ function selectPromptByRole(chapter, role) {
   }
 
   if (pool.length) return themeAwareRandom(pool);
+
+  // Hot stages (intimate+): when the role's dare pool is spent, flex the ROLE
+  // before the TYPE — a soft truth after two hot dares kills the momentum
+  // (host playtest). Momentum stays with the dare.
+  if (pref !== "mixed" && chapterNumber(chapter) >= 5) {
+    pool = getPromptPool().filter(function(p) {
+      return p.chapter === chapter && !p.chain_id && !p.triggerTheme && !wasRecentlyUsedPrompt(p.id) &&
+        promptMatchesGender(p, actor) && !clothingContradiction(p, actor) && !undressOverexposed(p, actor) &&
+        p.promptType === pref && !(skipGroup && p.type === "group") && coupleTypeOk(p);
+    });
+    if (pool.length) return themeAwareRandom(pool);
+  }
 
   // Relax type preference
   pool = getPromptPool().filter(function(p) {

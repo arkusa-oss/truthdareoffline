@@ -314,7 +314,9 @@ function playGame(config) {
     var uInfo = g.getPromptUndressInfo(prompt);
     if (uInfo && process.env.UNDRESS_TRACE) console.error('[undress]', config.name, prompt.chapter, '|', text.replace(/\n/g, ' '));
     if (uInfo) {
-      var subjects = uInfo.subject === 'both' ? [player, target].filter(Boolean)
+      // Group dares ("each of you removes…") name their subjects in Lyra's per-player list
+      var subjects = (prompt.type === 'group' && prompt._undressItems) ? Object.keys(prompt._undressItems)
+        : uInfo.subject === 'both' ? [player, target].filter(Boolean)
         : [uInfo.subject === 'actor' ? player : (target || null)].filter(Boolean);
       // Contradiction: an undress prompt served to someone already fully bare
       var subject = subjects.find(function (s) { return simFullyBare[s]; });
@@ -327,12 +329,12 @@ function playGame(config) {
         issues.push({ type: 'full-undress-too-early', text: text, id: ctx.promptId, mode: config.name, chapter: ctx.chapter });
       }
       // Wardrobe: Lyra must name the item ("your socks"), never leave "one piece of clothing"
-      if (!uInfo.makesFull && GENERIC_UNDRESS.test(text) && !/Lyra (chooses|elige):/.test(text)) {
+      if (!uInfo.makesFull && GENERIC_UNDRESS.test(text) && !/Lyra (chooses|elige)( —|:)/.test(text)) {
         issues.push({ type: 'undress-unspecified', text: text, id: ctx.promptId, mode: config.name, chapter: ctx.chapter });
       }
       // Wardrobe: the same named garment must never be asked of the same player twice
       var namedItem = garmentIn(text);
-      if (namedItem && !/Lyra chooses: [A-Z][a-z]+, your/.test(text) && !prompt._undressChoices) {
+      if (namedItem && !/Lyra (chooses|elige)( —|:)/.test(text) && !prompt._undressChoices) {
         subjects.forEach(function (s) {
           if (simItems[s] && simItems[s][namedItem]) {
             issues.push({ type: 'undress-item-repeat', text: '[' + s + ' already lost ' + namedItem + '] ' + text, id: ctx.promptId, mode: config.name, chapter: ctx.chapter });
@@ -353,7 +355,8 @@ function playGame(config) {
       var sInfo = g.getPromptUndressInfo(prompt);
       var src = prompt.text || '';
       var subjects;
-      if (prompt.subject === 'actor') subjects = [player];
+      if (prompt.type === 'group' && prompt._undressItems) subjects = Object.keys(prompt._undressItems).filter(function (nm) { return prompt._undressItems[nm] === 'stockings'; });
+      else if (prompt.subject === 'actor') subjects = [player];
       else if (prompt.subject === 'target' || prompt.chain_id === 'taboo_stockings' || prompt.chain_id === 'erotic_lingerie') subjects = [target];
       else if (sInfo) subjects = sInfo.subject === 'both' ? [player, target] : [sInfo.subject === 'actor' ? player : target];
       else subjects = (/\{target\}/.test(src) && !/\byour\s+(stockings?|tights)\b/i.test(src)) ? [target] : [player];
@@ -497,7 +500,8 @@ function playGame(config) {
         if ((response === 'done') && prompt) {
           var ui = g.getPromptUndressInfo(prompt);
           if (ui) {
-            var subjs = ui.subject === 'both'
+            var subjs = (prompt.type === 'group' && prompt._undressItems) ? Object.keys(prompt._undressItems)
+              : ui.subject === 'both'
               ? [g.gameState.currentPlayer, g.gameState.lastResolvedTarget].filter(Boolean)
               : [ui.subject === 'actor' ? g.gameState.currentPlayer : g.gameState.lastResolvedTarget].filter(Boolean);
             var doneText = sandbox.document.getElementById('promptText').textContent;
@@ -505,7 +509,7 @@ function playGame(config) {
               // Choice dare: the picker decides which layer came off — ledger it after the click
               pendingUndress = { prompt: prompt, subjs: subjs, makesFull: ui.makesFull };
             } else {
-              var doneItem = /Lyra chooses:/.test(doneText) ? null : garmentIn(doneText);
+              var doneItem = /Lyra (chooses|elige)( —|:)/.test(doneText) ? null : garmentIn(doneText);
               subjs.forEach(function (subj) {
                 simClothing[subj] = (simClothing[subj] || 0) + 1;
                 if (doneItem) { simItems[subj] = simItems[subj] || {}; simItems[subj][doneItem] = true; }
