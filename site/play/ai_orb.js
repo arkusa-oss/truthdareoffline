@@ -185,7 +185,9 @@
     }
     if (typeof chapterNumber === "function" && chapterNumber() < 5) {
       if (/\b(bra|underwear|panties|boxers|naked|nude|nipple|breast|genital|cock|pussy|orgasm)\b/i.test(text)) return null;
-      if (/\b(undress|strip|take off|peel off|remove)\b/i.test(text) && chapterNumber() < 4) return null;
+      // Below flirty nothing comes off; at flirty/suggestive only accessories (the wardrobe check above enforces which)
+      if (/\b(undress|strip|take off|peel off|remove)\b/i.test(text) && chapterNumber() < 3) return null;
+      if (/\b(undress|strip|take off|peel off|remove)\b/i.test(text) && /\b(top|shirt|blouse|pants|trousers|skirt|dress|shorts|stockings?|tights)\b/i.test(text)) return null;
     }
     if (typeof chapterNumber === "function" && chapterNumber() < 3 && /\bkiss\b/i.test(text) && !/\b(cheek|forehead|hand|air)\b/i.test(text)) return null;
     return { prompt: prompt, actor: actor, target: target, notes: Array.isArray(raw.memoryNotes) ? raw.memoryNotes.slice(0, 2) : [] };

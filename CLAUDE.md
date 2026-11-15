@@ -25,9 +25,11 @@ Stages 1-2 are LIGHT: humor and profiling, temperature rises monotonically after
 1. personal — no physical contact beyond dancing nearby. No kisses, no massage.
 2. playful — brief light touch, hug, whisper. Cheek/forehead kiss is the ceiling.
 3. flirty — sustained non-intimate touch (trace arm/jaw, close dance, breath on
-   neck), kiss on hand/cheek/wrist. No lip kissing, no clothing removal.
+   neck), kiss on hand/cheek/wrist. No lip kissing. Innocent items may come off
+   (shoes, socks, jewelry, belt) — the wardrobe starts here so heat has somewhere
+   to go later; no garments.
 4. suggestive — sensual but CLOTHED: neck/shoulder massage, neck/collarbone kiss,
-   brief closed-lip kiss ceiling, lap sitting, accessories/outer layer off only.
+   brief closed-lip kiss ceiling, lap sitting; still only accessories off.
 5. intimate — French kissing, partial undressing (garments, never to full nudity),
    body kisses, longer bare-hand massage, skin contact.
 6. erotic — full undressing, full-body/oil massage, grinding, explicit sex.

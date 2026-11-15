@@ -1229,16 +1229,16 @@ function undressSubjectName(prompt, actorName) {
 // =========================
 // Generic undress prompts ("remove one piece of clothing", "one layer") are
 // resolved at serve time to a NAMED item from the player's remaining wardrobe,
-// gated by the escalation ladder (CLAUDE.md): accessories/outer layer from
-// suggestive, garments from intimate, bra/underwear from erotic. Removed items
+// gated by the escalation ladder (CLAUDE.md): accessories (shoes, socks,
+// jewelry, belt) from flirty, garments from intimate, bra/underwear from erotic. Removed items
 // are recorded by name in gameState.memory.clothingRemoved[name] (the spinner
 // already writes the same item keys), so later prompts never ask for a layer
 // that is already gone, and exposure is spread across players.
 var WARDROBE = [
-  { item: "shoes",     en: "shoes",                       es: "zapatos",             esPlural: true,  floor: 4 },
-  { item: "socks",     en: "socks",                       es: "calcetines",          esPlural: true,  floor: 4, requires: "shoes" },
-  { item: "jewelry",   en: "jewelry",                     es: "joyas",               esPlural: true,  floor: 4 },
-  { item: "belt",      en: "belt",                        es: "cinturón",            esPlural: false, floor: 4 },
+  { item: "shoes",     en: "shoes",                       es: "zapatos",             esPlural: true,  floor: 3 },
+  { item: "socks",     en: "socks",                       es: "calcetines",          esPlural: true,  floor: 3, requires: "shoes" },
+  { item: "jewelry",   en: "jewelry",                     es: "joyas",               esPlural: true,  floor: 3 },
+  { item: "belt",      en: "belt",                        es: "cinturón",            esPlural: false, floor: 3 },
   { item: "top",       en: "top",                         es: "camiseta",            esPlural: false, floor: 5 },
   { item: "pants",     en: "pants/skirt",                 es: "pantalón/falda",      esPlural: false, floor: 5 },
   { item: "stockings", en: "stockings",                   es: "medias",              esPlural: true,  floor: 5, requires: "shoes", optional: true },
@@ -1491,7 +1491,10 @@ function specifyUndressPrompt(prompt, actorName, targetName) {
   // removes the clothing picks, and a "which one came off?" step records it.
   var choices = null;
   if (info.subject !== "both" && undressChoiceAllowed(chapter)) {
-    var opts = wardrobeChoices(subjects[0], chapter).slice(0, 3);
+    var all = wardrobeChoices(subjects[0], chapter);
+    // Erotic+: leftover accessories (shoes, jewelry...) stop padding the list once real garments remain
+    var garments = all.filter(function(w) { return w.floor >= 5; });
+    var opts = (garments.length >= 2 ? garments : all).slice(0, 3);
     if (opts.length > 1) choices = opts;
   }
   // "your jewelry, belt or top" (possessive once in English; Spanish repeats it for agreement)
@@ -2393,6 +2396,15 @@ const SPINNER_PROMPTS = [
     target: "other", spinner_spins: 5, spinner_pools: ["clothing_hot", "dares_extreme"] },
 ];
 
+// Every wheel outcome gets a stable key (spin.<pool>.<index>) so Spanish
+// (translations_es.js ui table) and the wardrobe resolver can address it.
+Object.keys(SPINNER_POOLS).forEach(function(pool) {
+  SPINNER_POOLS[pool].forEach(function(o, i) { o._key = "spin." + pool + "." + i; });
+});
+function spinOutcomeText(outcome) {
+  return T(outcome._key || "", outcome.text);
+}
+
 // Add spinner prompts to the main pool
 SPINNER_PROMPTS.forEach(function(sp) { PROMPTS.push(sp); });
 
@@ -2457,7 +2469,7 @@ function maybeTriggerPenalty(player) {
     promptType: "dare",
     type: "directed",
     target: "other",
-    text: "You refused? Lyra doesn't forgive easily... " + (penalty.spins === 1 ? "1 spin" : penalty.spins + " spins") + " as punishment!",
+    text: T("spin.penalty", "You refused? Lyra doesn't forgive easily... {n} spin(s) as punishment!", { n: penalty.spins }),
     spinner_spins: penalty.spins,
     spinner_pools: penalty.pools
   };
@@ -2601,19 +2613,25 @@ function doOneSpin(callback) {
     if (!gameState.memory.clothingRemoved[player]) gameState.memory.clothingRemoved[player] = [];
     var isSwap = /swapped/.test(outcome.item);
     var genericItem = /\b(item|stripped|swapped)\b/.test(outcome.item);
+    var shown = spinOutcomeText(outcome);
     if (genericItem) {
       var w = nextWardrobeItem(player, getCurrentChapter()) || wardrobeFor(player)[0];
       if (w) {
         var named = (GAME_LANG === "es") ? ((w.esPlural ? "tus " : "tu ") + w.es) : ("your " + w.en);
-        outcome = Object.assign({}, outcome, {
-          item: w.item,
-          text: outcome.text
-            .replace(/\b(one|an) item of (your )?clothing\b/i, named)
-            .replace(/\bof one item\b/i, "of " + named)
-            .replace(/\bone item\b/i, named)
-        });
+        // Spanish: after "te quite" the article reads better than the possessive ("te quite los zapatos")
+        var fem = /(a|as)$/.test(w.es) || /^(ropa|joyas|medias)/.test(w.es);
+        var withArticle = (w.esPlural ? (fem ? "las " : "los ") : (fem ? "la " : "el ")) + w.es;
+        shown = shown
+          .replace(/\bte quite una prenda\b/i, "te quite " + withArticle)
+          .replace(/\b(one|an) item of (your )?clothing\b/i, named)
+          .replace(/\bof one item\b/i, "of " + named)
+          .replace(/\bone item\b/i, named)
+          .replace(/\buna prenda( de (tu )?ropa)?\b/i, named)
+          .replace(/\bde una prenda\b/i, "de " + named);
+        outcome = Object.assign({}, outcome, { item: w.item });
       }
     }
+    outcome = Object.assign({}, outcome, { text: shown, _key: null });
     // A swap keeps both players dressed — name the garment, record nothing.
     if (!isSwap) {
       if (gameState.memory.clothingRemoved[player].indexOf(outcome.item) < 0) gameState.memory.clothingRemoved[player].push(outcome.item);
@@ -2628,7 +2646,9 @@ function doOneSpin(callback) {
   // Remove this exact outcome from pool to avoid duplicates in same spin session
   spinner.pool = spinner.pool.filter(function(o) { return o !== outcome; });
 
-  // Inject target name into outcome text
+  // Inject target name into outcome text (translated for non-clothing outcomes too)
+  if (outcome._key) outcome = Object.assign({}, outcome, { text: spinOutcomeText(outcome), _key: null });
+  spinner.currentResults[spinner.currentResults.length - 1] = outcome;
   var text = outcome.text;
   if (spinner.target) {
     text = text.replace(/\{target\}/g, capitalize(spinner.target));
@@ -2742,14 +2762,22 @@ function renderSpinnerUI(prompt, player, target) {
   if (promptTextEl) {
     var resultCount = spinner.currentResults.length;
     if (resultCount > 0) {
-      var lastResult = spinner.currentResults[resultCount - 1];
-      var lastText = lastResult.text;
-      if (target) lastText = lastText.replace(/\{target\}/g, capitalize(target));
-      promptTextEl.textContent = lastText;
+      // Every order so far stays on screen — the player owes all of them
+      var lines = spinner.currentResults.map(function(r, i) {
+        var t = r.text;
+        if (target) t = t.replace(/\{target\}/g, capitalize(target));
+        return (spinner.currentResults.length > 1 ? (i + 1) + ". " : "") + t;
+      });
+      var tail = spinner.spinsLeft > 0
+        ? T("spin.more", "{n} more spin(s). Tap SPIN.", { n: spinner.spinsLeft })
+        : T("spin.all", "That's the wheel's verdict — all of it.");
+      promptTextEl.textContent = lines.join("\n") + "\n" + tail;
+      promptTextEl.style.whiteSpace = "pre-line";
       promptTextEl.style.fontSize = "";
     } else {
       var titleText = injectPromptText(prompt, player, target);
-      promptTextEl.textContent = titleText;
+      promptTextEl.textContent = titleText + "\n" + T("spin.howto", "Each spin is an order from Lyra. You do every one — or refuse them all and pay her price.");
+      promptTextEl.style.whiteSpace = "pre-line";
       promptTextEl.style.fontSize = "";
     }
     promptTextEl.style.opacity = "1";
@@ -2764,7 +2792,7 @@ function renderSpinnerUI(prompt, player, target) {
 
   if (spinner.spinsLeft > 0) {
     var spinBtn = createFeedbackButton(
-      "SPIN (" + spinner.spinsLeft + " left)",
+      T("btn.spin", "SPIN ({n})", { n: spinner.spinsLeft }),
       "spin",
       function() {
         doOneSpin(function(resultText) {
@@ -2776,14 +2804,14 @@ function renderSpinnerUI(prompt, player, target) {
     spinBtn.style.fontSize = "1.1em";
     spinBtn.style.padding = "12px 32px";
     wrap.appendChild(spinBtn);
-    wrap.appendChild(createFeedbackButton("REFUSE ALL", "refused", function() {
+    wrap.appendChild(createFeedbackButton(T("btn.refuse_all", "REFUSE ALL"), "refused", function() {
       gameState.spinner = null;
-      if (promptTextEl) { promptTextEl.style.fontSize = ""; promptTextEl.style.transform = ""; }
+      if (promptTextEl) { promptTextEl.style.fontSize = ""; promptTextEl.style.transform = ""; promptTextEl.style.whiteSpace = ""; }
       recordFeedback("refused");
     }));
   } else {
     // All spins done — show results and DONE/PASS
-    wrap.appendChild(createFeedbackButton("DONE", "done", function() {
+    wrap.appendChild(createFeedbackButton(T("btn.done", "DONE"), "done", function() {
       // Track in spinner history
       if (!gameState.memory.spinnerHistory[player]) gameState.memory.spinnerHistory[player] = [];
       gameState.memory.spinnerHistory[player].push({
@@ -2795,12 +2823,12 @@ function renderSpinnerUI(prompt, player, target) {
         })
       });
       gameState.spinner = null;
-      if (promptTextEl) { promptTextEl.style.fontSize = ""; promptTextEl.style.transform = ""; }
+      if (promptTextEl) { promptTextEl.style.fontSize = ""; promptTextEl.style.transform = ""; promptTextEl.style.whiteSpace = ""; }
       recordFeedback("done");
     }));
-    wrap.appendChild(createFeedbackButton("PASS", "pass", function() {
+    wrap.appendChild(createFeedbackButton(T("btn.pass", "PASS"), "pass", function() {
       gameState.spinner = null;
-      if (promptTextEl) { promptTextEl.style.fontSize = ""; promptTextEl.style.transform = ""; }
+      if (promptTextEl) { promptTextEl.style.fontSize = ""; promptTextEl.style.transform = ""; promptTextEl.style.whiteSpace = ""; }
       recordFeedback("pass");
     }));
   }

@@ -111,7 +111,9 @@ function promptText() { return d.getElementById('promptText').textContent; }
   check('rejects naming the seducer', v({ text: 'Hans, the seducer picks.', promptType: 'dare', target: null, intensity: 2 }, 'Hans') === null);
   check('rejects lip kiss at personal', v({ text: 'Hans, kiss Grecia on the lips.', promptType: 'dare', target: 'Grecia', intensity: 3 }, 'Hans') === null);
   check('accepts cheek kiss at playful', (ctx.__gs.chapterIndex = 1, v({ text: 'Hans, kiss Grecia on the cheek.', promptType: 'dare', target: 'Grecia', intensity: 3 }, 'Hans')) !== null);
-  check('rejects undress at flirty', (ctx.__gs.chapterIndex = 2, v({ text: 'Hans, take off your shirt for Grecia.', promptType: 'dare', target: 'Grecia', intensity: 5 }, 'Hans')) === null);
+  check('rejects garment undress at flirty', (ctx.__gs.chapterIndex = 2, v({ text: 'Hans, take off your shirt for Grecia.', promptType: 'dare', target: 'Grecia', intensity: 5 }, 'Hans')) === null);
+check('accepts accessory undress at flirty', v({ text: 'Hans, take off your belt and hand it to Grecia.', promptType: 'dare', target: 'Grecia', intensity: 4.5 }, 'Hans') !== null);
+check('rejects any undress at playful', (ctx.__gs.chapterIndex = 1, v({ text: 'Hans, take off your shoes for Grecia.', promptType: 'dare', target: 'Grecia', intensity: 3 }, 'Hans')) === null);
   check('rejects bra at intimate', (ctx.__gs.chapterIndex = 4, v({ text: 'Grecia, remove your bra for Hans.', promptType: 'dare', target: 'Hans', intensity: 7.5 }, 'Grecia')) === null);
   var ok6 = (ctx.__gs.chapterIndex = 5, v({ text: 'Grecia, remove your bra for Hans.', promptType: 'dare', target: 'Hans', intensity: 8 }, 'Grecia'));
   check('bra at erotic needs the top off first (wardrobe order)', ok6 === null);

@@ -340,7 +340,7 @@ function playGame(config) {
         });
       }
       // Ladder: garments only from intimate, bra/underwear only from erotic
-      var ITEM_FLOOR = { shoes: 4, socks: 4, jewelry: 4, belt: 4, top: 5, pants: 5, bra: 6, underwear: 6 };
+      var ITEM_FLOOR = { shoes: 3, socks: 3, jewelry: 3, belt: 3, top: 5, pants: 5, stockings: 5, bra: 6, underwear: 6 };
       if (namedItem && ITEM_FLOOR[namedItem] && stageNum < ITEM_FLOOR[namedItem]) {
         issues.push({ type: 'undress-item-too-early', text: text, id: ctx.promptId, mode: config.name, chapter: ctx.chapter });
       }

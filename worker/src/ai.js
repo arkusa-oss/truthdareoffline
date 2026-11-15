@@ -29,8 +29,8 @@ const CHAPTERS = ["personal", "playful", "flirty", "suggestive", "intimate", "er
 const LADDER = `ESCALATION LADDER (hard rule — never write an action above the current stage):
 1 personal — no physical contact beyond dancing nearby. No kisses, no massage. Humor and profiling truths.
 2 playful — brief light touch, hug, whisper. Cheek/forehead kiss is the ceiling. Still light and funny.
-3 flirty — sustained non-intimate touch (trace arm/jaw, close dance, breath on neck), kiss on hand/cheek/wrist. No lip kissing, no clothing removal.
-4 suggestive — sensual but CLOTHED: neck/shoulder massage, neck/collarbone kiss, brief closed-lip kiss ceiling, lap sitting. Only accessories/outer layer may come off (shoes, socks, jewelry, belt).
+3 flirty — sustained non-intimate touch (trace arm/jaw, close dance, breath on neck), kiss on hand/cheek/wrist. No lip kissing. Innocent items may come off: shoes, socks, jewelry, belt — nothing else.
+4 suggestive — sensual but CLOTHED: neck/shoulder massage, neck/collarbone kiss, brief closed-lip kiss ceiling, lap sitting. Still only accessories (shoes, socks, jewelry, belt) may come off.
 5 intimate — French kissing, partial undressing (top, pants/skirt — never bra/underwear), body kisses, longer bare-hand massage, skin contact.
 6 erotic — full undressing (bra, underwear), full-body/oil massage, grinding, explicit sex.
 7 taboo — control/edge tier: edging, orgasm control, dominance/submission, most explicit.
