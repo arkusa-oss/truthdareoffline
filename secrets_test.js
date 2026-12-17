@@ -67,7 +67,7 @@ function prepare(win){
 }
 dom.reconfigure({url:'https://lyrasorb.com/play/'});
 prepare(w);
-for(const f of ['qr.js','orb-threads.js','orb-secrets.js'])vm.runInContext(fs.readFileSync(f,'utf8'),ctx)
+for(const f of ['qr.js','orb-threads.js','hold.js','orb-secrets.js'])vm.runInContext(fs.readFileSync(f,'utf8'),ctx)
 var last,original=w.qrcode;
 w.qrcode=(...args)=>{var o=original(...args),add=o.addData;o.addData=x=>{last=x;add(x)};return o}
 async function wait(fn){for(let i=0;i<200;i++){if(fn())return;await new Promise(r=>setTimeout(r,80))}throw Error("Timeout "+fn)}
@@ -88,7 +88,7 @@ for(let i=0;i<3;i++){
    stop(){this.onend();}
    abort(){phone.capturing=null;}
  };
- load(phone,'answer-phone.js');load(phone,'secret.js');phones.push(phone);
+ load(phone,'hold.js');load(phone,'answer-phone.js');load(phone,'secret.js');phones.push(phone);
  await wait(()=>q('.night-qr').hidden);
  click(w,'Seal my letter');
 }
@@ -120,6 +120,35 @@ console.log('manual truth OK')
 const betty=phones[1];
 await wait(()=>betty.document.querySelector('#answer textarea'));
 assert(phones[0].document.querySelector('#answer').hidden && phones[2].document.querySelector('#answer').hidden);
+if(process.env.HOLD){
+  const desk=process.env.HOLD==="desk",device=desk?w:betty;
+  const calls=[],spoken=[];
+  w.fetch=async(url,opts)=>{calls.push(JSON.parse(opts.body));return {ok:true,json:async()=>({line:"Delightful."})}};
+  w.speechSynthesis={getVoices:()=>[],speak:u=>{spoken.push(u.text);setTimeout(()=>u.onend(),10)},cancel:()=>{}};
+  w.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};
+  device.SpeechRecognition=class{start(){device.capturing=this}stop(){this.onend()}abort(){}};
+  if(desk){
+    ctx.OrbSecrets.reset();
+    ctx.OrbSecrets.listen(ctx.__gs.lastPrompt,"Betty","What makes you smile?");
+  }
+  const pointer=type=>device.document.querySelector('.holdMic').dispatchEvent(new device.MouseEvent(type,{button:0}));
+  pointer("pointerdown");
+  device.capturing.onresult({results:[[{transcript:"noise"}]]});
+  device.dispatchEvent(new device.Event("blur"));pointer("pointerup");
+  assert.equal(calls.length,0);
+  pointer("pointerdown");device.capturing.onresult({results:[[{transcript:"I love dancing"}]]});
+  assert.equal(calls.length,0);pointer("pointerup");
+  await wait(()=>spoken.length);
+  assert.equal(calls.length,1);assert.equal(calls[0].answer,"I love dancing");
+  assert.equal(spoken[0],"Betty, Delightful.");
+  const before=ctx.__gs.turnCount;
+  ctx.__gs.turnCount+=3;
+  assert(!ctx.OrbSecrets.callback("Alice"));
+  assert.equal(ctx.OrbSecrets.callback("Betty").prompt._clue.quote,"I love dancing");
+  ctx.__gs.turnCount=before;
+  if(!ctx.__gs.lastPrompt._options)await wait(()=>!ctx.__gs.awaitingResolution||ctx.__gs.turnCount!==before);
+  console.log("hold OK",process.env.HOLD);process.exit(0);
+}
 if(!live){
   const fraud=[...sockets.values()][0];
   for(let n=0;n<12;n++) fraud.onmessage({data:JSON.stringify({round:n,action:"spoken",turn:1,line:"spoof"})});
@@ -134,7 +163,7 @@ click(betty,'🎙 Speak');
 betty.capturing.onresult({results:[[{transcript:'I love dancing'}]]});
 betty.capturing.onend();
 assert(!betty.document.querySelector('#letter').textContent.includes('Forget my story'));
-const detail=betty.document.querySelector('#answer input');
+const detail=betty.document.querySelector('#answer input[maxlength="72"]');
 assert.equal(detail.value,'I love dancing');
 detail.value='Dancing under the stars';
 click(betty,'Remember tonight');

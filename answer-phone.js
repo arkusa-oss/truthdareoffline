@@ -1,6 +1,6 @@
-// The browser owns speech recognition. Only a reviewed answer can leave this form.
+// Quick answers send on release. The separate review flow stays opt-in.
 var PhoneAnswer=(function(){
-  var onSaved=null;
+  var onSaved=null,unmount=null;
   var current=null, recognition=null, timer=null, request=null;
   var root=document.getElementById("answer");
   function cancel(){
@@ -12,6 +12,7 @@ var PhoneAnswer=(function(){
     if(request){request.abort();request=null;}
   }
   function clear(){
+    if(unmount)unmount();unmount=null;
     cancel();onSaved=null;current=null;root.replaceChildren();root.hidden=true;
   }
   function render(turn,es,send){
@@ -25,6 +26,11 @@ var PhoneAnswer=(function(){
     function button(label,fn){var b=make("button",label);b.onclick=fn;return b;}
     make("h1",t("Your truth","Tu verdad"));
     make("p",turn.question);
+    var widget=make("div","");
+    unmount=LyraHold.mount(widget,es,function(text){
+      cancel();
+      send("quick",{turn:turn.id,text:text});
+    });
     var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
     var hint=make("small",SR?t("Mic off until you tap Speak. Hold your phone close. Your browser may process audio online.",
       "Micrófono apagado hasta tocar Hablar. Acerca el móvil. El navegador puede procesar el audio en línea."):
@@ -73,6 +79,12 @@ var PhoneAnswer=(function(){
     var discard=button(t("Discard","Descartar"),function(){
       cancel();field.value="";updateClue();status.textContent="";reset();ready();
     });
+    var review=document.createElement("details"),summary=document.createElement("summary");
+    summary.textContent=t("Review before sharing","Revisar antes de compartir");
+    review.appendChild(summary);
+    while(widget.nextSibling)review.appendChild(widget.nextSibling);
+    root.appendChild(review);
+    review.ontoggle=function(){widget.hidden=review.open;if(!review.open)cancel();};
     function reset(){preview.textContent="";share.hidden=true;share.disabled=false;}
     function ready(){
       mic.textContent=recognition?t("● Listening · Stop","● Escuchando · Detener"):startLabel;

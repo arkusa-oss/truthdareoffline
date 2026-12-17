@@ -46,10 +46,11 @@
     el("small",t("All optional. Your vote guides the table. Your answer shapes your mission.","Todo es opcional. Tu voto guía al grupo. Tu respuesta cambia tu misión."));
   }
   function draw(){
-    if(window.PhoneAnswer) PhoneAnswer.render(state && online && !hidden ? state.answer : null,es,send);
+    if(window.PhoneAnswer) PhoneAnswer.render(state && online && !document.hidden ? state.answer : null,es,send);
     box.replaceChildren();
     if(!state || !online) return;
     link.textContent=state.name+" · "+t("Connected","En línea");
+    if(!state.answer && !state.check) el("small",t("Waiting for your next truth…","Esperando tu próxima verdad…"));
     if(hidden){button(t("Open my letter","Abrir mi carta"),function(){hidden=false;draw();});return;}
     if(state.memoryCount){
       var forget=el("button",t("Forget my story clues","Olvidar mis pistas")+" · "+state.memoryCount);
@@ -107,7 +108,7 @@
     }
     button(t("Hide","Ocultar"),function(){hidden=true;note.textContent="";draw();});
   }
-  document.addEventListener("visibilitychange",function(){if(document.hidden){hidden=true;note.textContent="";draw();}});
+  document.addEventListener("visibilitychange",function(){if(document.hidden){hidden=true;note.textContent="";}else if(online)send("sync");draw();});
   var channel=NightChannel.open(token.slice(0,129),1,token.slice(130),function(on){
     online=on;note.textContent="";
     link.textContent=on?t("Connected","En línea"):t("Waiting for the table…","Esperando a la mesa…");

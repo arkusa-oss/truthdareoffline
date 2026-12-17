@@ -132,21 +132,21 @@ var OrbSecrets = (function(){
     speakCue(title);
     return true;
   }
-  function speakCue(title,isReply){
+  function speakCue(title,isReply,finished){
     try {
       if(!window.speechSynthesis || typeof LyraVoice==="undefined" || !LyraVoice.isEnabled()) return;
       var voice=window.speechSynthesis.getVoices().find(function(v){
         return v.localService && v.lang.slice(0,2)===(GAME_LANG==="es"?"es":"en");
       });
-      if(!voice) return;
+
       var cue=new SpeechSynthesisUtterance(title);
-      cue.voice=voice;cue.lang=voice.lang;
+      if(voice)cue.voice=voice;cue.lang=voice?voice.lang:t("en-US","es-ES");
       if(isReply){
         if(speaking) window.speechSynthesis.cancel();
         speaking=cue;
-        cue.onend=cue.onerror=function(){if(speaking===cue)speaking=null;};
+        cue.onend=cue.onerror=function(){if(speaking===cue){speaking=null;if(finished)finished();}};
       }
-      window.speechSynthesis.speak(cue);
+      window.speechSynthesis.speak(cue);return true;
     } catch(e) { /* The visual invitation is always available. */ }
   }
   function opening(){
@@ -161,7 +161,7 @@ var OrbSecrets = (function(){
   var lastCallback=-10;
   function guest(actor){return peers.find(function(p){return p.player.name===actor;});}
   function callback(actor){
-    if(!active || check || ending || gameState.turnCount-lastCallback<3) return null;
+    if(check || ending || gameState.turnCount-lastCallback<3) return null;
     var selection=OrbThreads.pick(guest(actor));
     if(selection) lastCallback=gameState.turnCount;
     return selection;
@@ -178,6 +178,13 @@ var OrbSecrets = (function(){
       p.clues=(p.clues||[]).filter(function(c){return c.turn!==invitation.id;});
     }
     var old=invitation;invitation=null;
+    if(old){
+      if(old.cleanup)old.cleanup();
+      if(old.request)old.request.abort();
+      clearTimeout(old.advance);
+    }
+    var root=document.getElementById("tableTalk");
+    if(root){root.hidden=true;root.replaceChildren();}
     if(old && old.peer.online) send(old.peer);
     if(speaking && window.speechSynthesis) window.speechSynthesis.cancel();
     speaking=null;
@@ -186,17 +193,80 @@ var OrbSecrets = (function(){
   }
   function listen(prompt,actor,question){
     closeAnswer();
-    if(!active || ending || check || prompt._clue || prompt.promptType!=="truth" || prompt.type==="group") return;
-    var p=peers.find(function(x){return x.player.name===actor && x.channel;});
-    if(!p) return;
-    invitation={peer:p,prompt:prompt,id:gameState.turnCount,question:question.slice(0,320),shared:false};
-    send(p);
-    var chip=document.getElementById("voiceReaction");
-    if(chip && p.online){
-      chip.hidden=false;
-      chip.textContent=t("🎙 Tap Speak on your phone · Finish here","🎙 Toca Hablar en tu móvil · Termina aquí");
-      chip.onclick=function(){send(p);};
+    if(ending || check || prompt.promptType!=="truth" || prompt.type==="group") return;
+    var p=guest(actor);
+    if(!p){
+      var player=gameState.players.find(function(x){return x.name===actor;});
+      if(!player)return;
+      p={player:player,online:false};peers.push(p);
     }
+    var a=invitation={peer:p,prompt:prompt,id:gameState.turnCount,question:question.slice(0,320),shared:false};
+    send(p);
+    var root=document.getElementById("tableTalk");
+    if(root && typeof LyraHold!=="undefined"){
+      root.hidden=false;
+      a.cleanup=LyraHold.mount(root,GAME_LANG==="es",function(text){
+        if(a===invitation)quick(p,{turn:a.id,text:text});
+      });
+    }
+  }
+  async function quick(p,m){
+    var a=invitation;
+    function current(){
+      return invitation===a && gameState.lastPrompt===a.prompt && gameState.awaitingResolution &&
+        gameState.turnCount===a.id && gameState.currentPlayer===p.player.name;
+    }
+    if(!a || a.shared || a.peer!==p || m.turn!==a.id || !current() || typeof m.text!=="string")return;
+    var text=m.text.trim().replace(/\s+/g," ").slice(0,360);
+    if(!text)return;
+    if(/^(pass|skip|stop|no thanks|paso|pasar|parar)[.!?]*$/i.test(text)){recordFeedback("pass");return;}
+    a.shared=true;
+    if(a.cleanup){a.cleanup();a.cleanup=null;}
+    var chip=document.getElementById("voiceReaction");
+    chip.hidden=false;
+    chip.textContent=t("✦ Lyra is thinking…","✦ Lyra está pensando…");
+    var clue=text.length<=72?text:text.slice(0,72).replace(/\s+\S*$/,"");
+    var saved=!a.prompt._clue && OrbThreads.remember(p,clue,a.id);
+    send(p);
+    var line=t("You humans keep surprising me.","Los humanos siempre me sorprenden.");
+    a.request=new AbortController();
+    var timeout=setTimeout(function(){a.request.abort();},6500);
+    try{
+      var res=await fetch("https://lyra-answer.ark-usa.workers.dev/reply",{
+        method:"POST",headers:{"Content-Type":"application/json"},signal:a.request.signal,
+        body:JSON.stringify({lang:GAME_LANG==="es"?"es":"en",question:a.prompt._clue?a.prompt.text:a.question,answer:text})
+      });
+      var data=await res.json();
+      if(res.ok && typeof data.line==="string" && data.line.trim() && data.line.length<=220 &&
+         !/[<>]|https?:|seducer|seductor/i.test(data.line))line=data.line.trim();
+    }catch(e){ /* A local line keeps the turn moving offline. */ }
+    finally{clearTimeout(timeout);}
+    if(!current())return;
+    var response="answered";
+    if(a.prompt._options){
+      var words=" "+text.toLowerCase().replace(/[^a-záéíóúñü0-9]+/g," ")+" ";
+      var matches=a.prompt._options.filter(function(o){
+        return !o.onPick && /^observe_/.test(o.response) && words.includes(" "+o.label.toLowerCase()+" ");
+      });
+      response=matches.length===1?matches[0].response:null;
+    }
+    var reply=p.player.name+", "+line;
+    chip.textContent="✦ "+reply+(response?"":t(" · Choose below"," · Elige abajo"));
+    chip.onclick=function(){speakCue(reply,true);};
+    if(saved && p.clues.some(function(c){return c.turn===a.id;})){
+      var root=document.getElementById("tableTalk");
+      var forget=document.createElement("button");
+      forget.textContent=t("Forget this answer","Olvidar esta respuesta");
+      forget.onclick=function(){p.clues=p.clues.filter(function(c){return c.turn!==a.id;});send(p);forget.remove();};
+      root.appendChild(forget);
+    }
+    function finish(){
+      if(!response || !current())return;
+      clearTimeout(a.advance);
+      a.advance=setTimeout(function(){if(current())recordFeedback(response);},1800);
+    }
+    if(!speakCue(reply,true,finish))finish();
+    else a.advance=setTimeout(finish,18000);
   }
   function share(p,m){
     var a=invitation;
@@ -205,6 +275,7 @@ var OrbSecrets = (function(){
        gameState.currentPlayer!==p.player.name || typeof m.line!=="string" ||
        !m.line.trim() || m.line.length>220 || /[<>]|https?:|seducer|seductor/i.test(m.line)) return;
     a.shared=true;
+    if(a.cleanup){a.cleanup();a.cleanup=null;}
     var text=p.player.name+", "+m.line.trim();
     var chip=document.getElementById("voiceReaction");
     if(chip){
@@ -253,7 +324,9 @@ var OrbSecrets = (function(){
   }
   function reply(p,en,es){p.channel.send({notice:t(en,es)});}
   function receive(p,m){
+    if(active && p.online && m.action==="sync"){send(p);return;}
     if(!active || !p.online || m.round!==round || ending) return;
+    if(m.action==="quick"){quick(p,m);return;}
     if(m.action==="forget"){
       p.clues=[];
       var live=gameState.lastPrompt;
