@@ -505,8 +505,15 @@ function clearSetupInputs() {
 function refreshPartnerOptions() {
   if (!playerPartnerInputEl) return;
   var currentValue = playerPartnerInputEl.value;
-  playerPartnerInputEl.innerHTML = '<option value="">None</option>';
+  playerPartnerInputEl.disabled = !gameState.players.length;
+  playerPartnerInputEl.replaceChildren();
+  var blank=document.createElement("option");
+  blank.value="";
+  blank.textContent=gameState.players.length ? T("setup.partner_none","None") :
+    (GAME_LANG==="es"?"Añade un nombre primero":"Add a name first");
+  playerPartnerInputEl.appendChild(blank);
   gameState.players.forEach(function(player) {
+    if (player.partnerId != null) return;
     var option = document.createElement("option");
     option.value = String(player.id);
     option.textContent = player.name;
@@ -535,6 +542,36 @@ function renderSetupPlayerList() {
     var partnerLabel = partner ? ' &bull; ' + T("setup.partner_prefix", "Partner: ") + escapeHTML(partner.name) : '';
     var objectLabel = player.object ? ' &bull; ' + T("setup.object_prefix", "Brought: ") + escapeHTML(player.object) : '';
     row.innerHTML = '<div class="setup-player-meta"><div class="setup-player-name">' + escapeHTML(player.name) + rememberedIndicator + '</div><div class="setup-player-sub">' + genderLabel + partnerLabel + objectLabel + '</div></div><div class="setup-player-controls"><button type="button" class="setup-remove-btn" data-player-id="' + player.id + '">' + T("setup.btn_remove", "Remove") + '</button></div>';
+    if (gameState.players.length > 1) {
+      var select=document.createElement("select");
+      select.className="guest-partner";
+      var prefix=GAME_LANG==="es"?"Pareja de ":"Partner for ";
+      select.setAttribute("aria-label",prefix+player.name);
+      var empty=document.createElement("option");
+      empty.value="";
+      empty.textContent=gameState.players.length===2 ?
+        (GAME_LANG==="es"?"Automático si son dos":"Auto-pair if only two") :
+        (GAME_LANG==="es"?"Sin pareja":"No partner");
+      select.appendChild(empty);
+      gameState.players.forEach(function(other){
+        if(other===player || (other.partnerId!=null && other.partnerId!==player.id))return;
+        var opt=document.createElement("option");
+        opt.value=String(other.id);
+        opt.textContent=T("setup.partner_prefix","Partner: ")+other.name;
+        select.appendChild(opt);
+      });
+      select.value=partner?String(partner.id):"";
+      select.onchange=function(){
+        var next=gameState.players.find(function(x){return x.id===Number(select.value);});
+        if(partner){partner.partnerId=null;partner.partner=null;}
+        player.partnerId=next?next.id:null;
+        player.partner=next?next.name:null;
+        if(next){next.partnerId=player.id;next.partner=player.name;}
+        refreshPartnerOptions();
+        renderSetupPlayerList();
+      };
+      row.querySelector(".setup-player-meta").appendChild(select);
+    }
     setupPlayerListEl.appendChild(row);
   });
   setupPlayerListEl.querySelectorAll(".setup-remove-btn").forEach(function(btn) {
@@ -574,7 +611,8 @@ function addPlayerFromSetup() {
   var newPlayer = { id: getNextPlayerId(), name: name, gender: gender, pronouns: pronouns, partnerId: partnerId || null, partner: null, isSeducer: false, score: 0, streak: 0, object: mysteryObject || null };
   if (partnerId) {
     var partnerObj = gameState.players.find(function(p) { return p.id === partnerId; });
-    if (partnerObj) newPlayer.partner = partnerObj.name;
+    if (!partnerObj || partnerObj.partnerId!=null) return;
+    newPlayer.partner = partnerObj.name;
   }
 
   gameState.players.push(newPlayer);
@@ -3205,6 +3243,7 @@ function startUndressChoice(response) {
 }
 
 function recordFeedback(response) {
+  if (gameState.checkingIn) return;
   if (typeof OrbSecrets !== "undefined") OrbSecrets.closeAnswer(response);
   if (gameState.lastPrompt && gameState.lastPrompt._secretFinal) {
     hideFeedbackPanel();
@@ -3815,6 +3854,7 @@ function maybePickMinigame(chapter) {
 }
 
 function nextTurn() {
+  if (gameState.checkingIn) return;
   // If browsing history, snap back to current first
   if (gameState.historyIndex >= 0) { returnToCurrent(); return; }
   if (gameState.awaitingResolution) return;

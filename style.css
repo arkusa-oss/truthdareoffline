@@ -1671,6 +1671,7 @@ body:has(#introSplash:not(.is-hidden)) .controls-wrap,
 body:has(#introOverlay:not(.is-hidden)) .controls-wrap,
 body:has(#introOverlay2:not(.is-hidden)) .controls-wrap,
 body:has(#rulesOverlay:not(.is-hidden)) .controls-wrap,
+body:has(#arrivalOverlay:not(.is-hidden)) .controls-wrap,
 body:has(#setupOverlay:not(.is-hidden)) .controls-wrap,
 body:has(#toastOverlay:not(.is-hidden)) .controls-wrap {
   display: none;
@@ -2847,3 +2848,6 @@ body { overflow-y: auto; }
 .night-qr svg { display:block; width:100%; height:auto; }
 #arrivalOverlay .arrival-card { text-align:center; }
 #arrivalOverlay .arrival-card > button { display:block; margin:14px auto; }
+
+.guest-partner { margin-top:5px; background:#22183c; color:#ffe4bb; border:1px solid #846d9a; border-radius:9px; padding:7px; max-width:100%; font:inherit; }
+.setup-player-meta { min-width:0; }

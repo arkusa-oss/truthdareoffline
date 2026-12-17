@@ -75,6 +75,12 @@ function click(win,str){let b=Array.from(win.document.querySelectorAll('button')
 (async()=>{
 q('[data-world=secret_banquet]').click();q('#storyOverlay .story-footer button').click();
 for(let n of ['Alice','Betty','Chris']){q('#playerNameInput').value=n;q('#addPlayerBtn').click()}
+const pair=q('.guest-partner');
+pair.value='2';pair.onchange();
+assert.equal(ctx.__gs.players[1].partner,'Alice');
+assert.equal(qa('.guest-partner')[2].options.length,1);
+q('.guest-partner').value='';q('.guest-partner').onchange();
+assert.equal(ctx.__gs.players[1].partner,null);
 assert.equal(q('#hostRole').value,'random');
 q('#startGameBtn').click();qa('.arrival-guest').forEach(b=>b.click());q('.arrival-actions .rules-enter-btn').click();
 let phones=[];
@@ -90,6 +96,7 @@ for(let i=0;i<3;i++){
  };
  load(phone,'hold.js');load(phone,'answer-phone.js');load(phone,'secret.js');phones.push(phone);
  await wait(()=>q('.night-qr').hidden);
+ ctx.nextTurn();assert.equal(ctx.__gs.turnCount,0);assert(q('#feedbackPanel').classList.contains('is-hidden'));
  click(w,'Seal my letter');
 }
 await wait(()=>phones.every(p=>p.document.title.includes("Lyra") && p.document.querySelector("#letter h1")));

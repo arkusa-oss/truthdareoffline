@@ -803,6 +803,8 @@ var OrbStory = (function() {
     var ac = st && st.arrivalCheck;
     var overlay = document.getElementById("arrivalOverlay");
     if (!overlay || !gameState.players.length) { done(); return; }
+    gameState.checkingIn=true;
+    hideFeedbackPanel();
     var card = overlay.querySelector(".arrival-card");
     overlay.classList.remove("is-hidden");
     var players = gameState.players.slice();
@@ -844,6 +846,7 @@ var OrbStory = (function() {
       var back = el("button", "couple-type-btn", GAME_LANG === "es" ? "Editar invitados y ajustes" : "Edit guests & settings");
       back.type = "button";
       back.onclick = function() {
+        gameState.checkingIn=false;
         overlay.classList.add("is-hidden");
         openSetupOverlay();
       };
@@ -911,6 +914,7 @@ var OrbStory = (function() {
     }
 
     function finish() {
+      gameState.checkingIn=false;
       overlay.classList.add("is-hidden");
       done();
     }
