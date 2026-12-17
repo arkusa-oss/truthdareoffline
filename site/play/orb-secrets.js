@@ -233,29 +233,36 @@ var OrbSecrets = (function(){
     var chip=document.getElementById("voiceReaction");
     chip.hidden=false;
     chip.textContent=t("✦ Lyra is thinking…","✦ Lyra está pensando…");
-    var saved=OrbThreads.remember(p,text,a.id);
+    var replied=false,saved=false, generation=p.generation||0;
     send(p);
     var line=t("You humans keep surprising me.","Los humanos siempre me sorprenden.");
     a.request=new AbortController();
-    var timeout=setTimeout(function(){a.request.abort();},6500);
+    var timeout=setTimeout(function(){a.request.abort();},12000);
     try{
       var res=await fetch("https://lyra-answer.ark-usa.workers.dev/reply",{
         method:"POST",headers:{"Content-Type":"application/json"},signal:a.request.signal,
-        body:JSON.stringify({lang:GAME_LANG==="es"?"es":"en",question:a.prompt._clue?a.prompt.text:a.question,answer:text})
+        body:JSON.stringify({lang:GAME_LANG==="es"?"es":"en",author:true,stage:getCurrentChapter(),notes:OrbThreads.notes(p),question:a.question,answer:text})
       });
       var data=await res.json();
       if(res.ok && typeof data.line==="string" && data.line.trim() && data.line.length<=220 &&
-         !/[<>]|https?:|seducer|seductor/i.test(data.line))line=data.line.trim();
+         !/[<>]|https?:|seducer|seductor/i.test(data.line)){
+        if(!current() || generation!==(p.generation||0))return;
+        replied=true;line=data.line.trim();
+        saved=OrbThreads.author(p,data,a.id,a.prompt._clue);
+        if(saved)send(p);
+      }
     }catch(e){ /* A local line keeps the turn moving offline. */ }
     finally{clearTimeout(timeout);}
     if(!current())return;
     var reply=p.player.name+", "+line;
-    chip.textContent="✦ "+reply;
+    if(!saved)chip.title=t("No new AI follow-up saved","No se guardó una nueva pregunta");
+    else chip.title=t("AI follow-up ready","Pregunta de IA lista");
+    chip.textContent="✦ "+reply+(replied?"":t(" · AI unavailable"," · IA no disponible"));
     chip.onclick=function(){speakCue(reply,true);};
     if(saved && p.clues.some(function(c){return c.turn===a.id;})){
       var root=document.getElementById("tableTalk");
       var forget=document.createElement("button");
-      forget.textContent=t("Forget this answer","Olvidar esta respuesta");
+      forget.textContent=t("Remembered · Forget this answer","Guardado · Olvidar esta respuesta");
       forget.onclick=function(){p.clues=p.clues.filter(function(c){return c.turn!==a.id;});send(p);forget.remove();};
       root.appendChild(forget);
     }
@@ -337,7 +344,9 @@ var OrbSecrets = (function(){
     }
     if(m.action==="quick"){quick(p,m);return;}
     if(m.action==="forget"){
+      p.generation=(p.generation||0)+1;
       p.clues=[];
+      if(invitation && invitation.peer===p && invitation.quick)closeAnswer("pass");
       var live=gameState.lastPrompt;
       if(live && live._clue && gameState.currentPlayer===p.player.name){
         live._clue.quote="";

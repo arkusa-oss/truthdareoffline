@@ -73,12 +73,43 @@ var OrbThreads=(function(){
     p.clues=list;
     return true;
   }
+  // Only short, player-specific summaries are carried into another generation.
+  function notes(p){
+    return (p.clues||[]).filter(function(c){return c.generated;}).map(function(c){return c.note;}).slice(-3);
+  }
+  function author(p,data,turn,current){
+    if(!data || !["note","truth","dare"].every(function(k){
+      var v=data[k];
+      if(k==="dare" && v==="")return true;
+      return typeof v==="string" && v.trim() && v.length<=(k==="note"?120:180) &&
+        !/[<>{}\u0000-\u001f]|https?:|seducer|seductor/i.test(v);
+    }) || !data.truth.endsWith("?"))return false;
+    var list=p.clues||(p.clues=[]);
+    if(list.some(function(c){return c.turn===turn || c.truth===data.truth;}))return false;
+    if(list.length>=3){
+      var drop=list.findIndex(function(c){return c!==current && c.spent;});
+      if(drop<0)drop=list.findIndex(function(c){return c!==current;});
+      if(drop<0)return false;
+      list.splice(drop,1);
+    }
+    list.push({generated:true,turn:turn,note:data.note,truth:data.truth,dare:data.dare,due:turn+3});
+    return true;
+  }
   function pick(p){
     if(!p || !p.clues || !p.clues.length || gameState.followThroughQueue ||
         gameState.postChainBridge || getActiveChainIds().length) return null;
     var turn=gameState.turnCount, stage=getCurrentChapter();
-    var c=p.clues.find(function(x){return x.due<=turn && x.branch!==undefined;}) ||
-          p.clues.find(function(x){return x.due<=turn;});
+    var written=p.clues.find(function(x){return x.generated && !x.spent && x.due<=turn;});
+    if(written){
+      var dare=!!written.asked;
+      return {actor:p.player.name,target:null,prompt:{
+        id:"LYRA_"+turn,chapter:stage,role:dare?"action":"build",type:"self",target:"self",
+        promptType:dare?"dare":"truth",intensity:chapterNumber(stage),_textResolved:true,
+        text:"{actor}, "+(dare?written.dare:written.truth),_clue:written,_observer:{choices:null}
+      }};
+    }
+    var c=p.clues.find(function(x){return !x.generated && x.due<=turn && x.branch!==undefined;}) ||
+          p.clues.find(function(x){return !x.generated && x.due<=turn;});
     if(!c) return null;
     var a=arc(c.key), ask=c.branch===undefined;
     var prompt={id:"THREAD_"+turn,chapter:stage,role:ask?"build":"action",type:"self",target:"self",
@@ -92,6 +123,12 @@ var OrbThreads=(function(){
     var c=prompt._clue;
     if(!p || !p.clues || !p.clues.includes(c))return "pass";
     var skip=response==="pass"||response==="refused";
+    if(c.generated && !skip){
+      if(c.asked){c.spent=true;return "done";}
+      if(!c.dare){c.spent=true;return "answered";}
+      c.asked=true;c.due=gameState.turnCount+Math.max(3,gameState.players.length);
+      return "answered";
+    }
     if(skip || c.branch!==undefined){
       p.clues=p.clues.filter(function(x){return x!==c;});
       return skip?"pass":"done";
@@ -101,5 +138,5 @@ var OrbThreads=(function(){
     c.due=gameState.turnCount+Math.max(4,gameState.players.length);
     return "answered";
   }
-  return {remember:remember,pick:pick,settle:settle};
+  return {author:author,notes:notes,remember:remember,pick:pick,settle:settle};
 })();

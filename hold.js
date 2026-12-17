@@ -10,13 +10,13 @@ var LyraHold=(function(){
     mic.textContent=label;
     mic.style.cssText="touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;display:block;margin:auto;background:#502165;color:white;border:1px solid #eac388;border-radius:26px;padding:12px 22px;font:bold 17px sans-serif;cursor:pointer";
     note.style.display="block";
-    note.textContent=t("Browser may process audio online. Release to send question + answer to Cloudflare AI. Lyra may quote you tonight. Slide away to cancel.","El navegador puede procesar audio en línea. Suelta para enviar pregunta y respuesta a la IA de Cloudflare. Lyra puede citarte esta noche. Desliza fuera para cancelar.");
+    note.textContent=t("Browser may process audio online. Release sends question, answer and your session notes to Cloudflare AI for later prompts. Slide away to cancel.","El navegador puede procesar audio en línea. Suelta para enviar pregunta, respuesta y tus notas de sesión a la IA de Cloudflare para futuros retos. Desliza fuera para cancelar.");
     root.querySelector("summary").textContent=t("Type instead","Escribir");
     input.placeholder=t("Your answer","Tu respuesta");input.setAttribute("aria-label",input.placeholder);
     input.style.cssText="width:60%;font-size:16px;padding:8px;color:white;background:#211332";
     form.querySelector("button").textContent=t("Send","Enviar");
     if(!SR){mic.style.display="none";root.querySelector("details").open=true;
-      note.textContent=t("Type or dictate. Send shares the question and answer with Cloudflare AI. Lyra may quote you tonight.","Escribe o dicta. Enviar comparte pregunta y respuesta con la IA de Cloudflare. Lyra puede citarte esta noche.");}
+      note.textContent=t("Type or dictate. Send shares question, answer and your session notes with Cloudflare AI for later prompts.","Escribe o dicta. Enviar comparte pregunta, respuesta y tus notas de sesión con la IA de Cloudflare para futuros retos.");}
     function cancel(){
       var r=run;run=null;
       if(!r)return;

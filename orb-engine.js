@@ -2928,7 +2928,7 @@ function resolvePromptFlow(prompt, player, target) {
       OrbSecrets.listen(prompt,player,displayText);
     gameState.promptHistory.push({
       observer: !!prompt._observer,
-      text: prompt._clue ? prompt.text.replace("{actor}",player) : displayText,
+      text: prompt._clue ? (prompt._clue.generated ? (GAME_LANG==="es"?"Recuerdo privado":"Private follow-up") : prompt.text.replace("{actor}",player)) : displayText,
       player: (prompt.type === "group") ? T("player.everyone", "EVERYONE") : (player || ""),
       target: target || null,
       chapter: getCurrentChapter(),

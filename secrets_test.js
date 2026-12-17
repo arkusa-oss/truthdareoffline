@@ -73,6 +73,13 @@ w.qrcode=(...args)=>{var o=original(...args),add=o.addData;o.addData=x=>{last=x;
 async function wait(fn){for(let i=0;i<200;i++){if(fn())return;await new Promise(r=>setTimeout(r,80))}throw Error("Timeout "+fn)}
 function click(win,str){let b=Array.from(win.document.querySelectorAll('button')).find(b=>b.textContent===str);assert(b,str);b.click()}
 (async()=>{
+const sample={line:"Aha",note:"Keeps tickets",truth:"Which ticket would you frame?",dare:"Announce a train departure."};
+const owner={};
+assert(ctx.OrbThreads.author(owner,sample,1));
+assert(!ctx.OrbThreads.author(owner,sample,2));
+assert(!ctx.OrbThreads.author(owner,{...sample,truth:"<invalid>?"},2));
+assert.deepEqual(Array.from(ctx.OrbThreads.notes(owner)),["Keeps tickets"]);
+assert.equal(ctx.OrbThreads.notes({}).length,0);
 const trivia=vm.runInContext('MINIGAME_PROMPTS.find(p=>p.minigame==="trivia")',ctx);
 assert(trivia.text.includes("?"));
 ctx.showFeedbackPanel(trivia);
@@ -155,7 +162,7 @@ assert(phones[0].document.querySelector('#answer').hidden && phones[2].document.
 if(process.env.HOLD){
   const desk=process.env.HOLD==="desk",device=desk?w:betty;
   const calls=[],spoken=[];
-  w.fetch=async(url,opts)=>{calls.push(JSON.parse(opts.body));return {ok:true,json:async()=>({line:"Delightful."})}};
+  w.fetch=async(url,opts)=>{calls.push(JSON.parse(opts.body));return {ok:true,json:async()=>({line:"Delightful.",note:"Enjoys dancing",truth:"Which rhythm takes you home?",dare:"Conduct a silent tango."})}};
   w.speechSynthesis={getVoices:()=>[],speak:u=>{spoken.push(u.text);setTimeout(()=>u.onend(),10)},cancel:()=>{}};
   w.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};
   device.SpeechRecognition=class{start(){device.capturing=this}stop(){this.onend()}abort(){}};
@@ -180,7 +187,15 @@ if(process.env.HOLD){
   const before=ctx.__gs.turnCount;
   ctx.__gs.turnCount+=3;
   assert(!ctx.OrbSecrets.callback("Alice"));
-  assert.equal(ctx.OrbSecrets.callback("Betty").prompt._clue.quote,"I love dancing");
+  assert(calls[0].author && calls[0].notes.length===0);
+  const written=ctx.OrbSecrets.callback("Betty").prompt;
+  assert.equal(written.text,"{actor}, Which rhythm takes you home?");
+  assert(!written._options);
+  assert.equal(ctx.OrbSecrets.settle(written,"Betty","answered"),"answered");
+  ctx.__gs.turnCount+=4;
+  const dare=ctx.OrbSecrets.callback("Betty").prompt;
+  assert.equal(dare.text,"{actor}, Conduct a silent tango.");
+  assert.equal(ctx.OrbSecrets.settle(dare,"Betty","pass"),"pass");
   ctx.__gs.turnCount=before;
   if(!ctx.__gs.lastPrompt._options)await wait(()=>!ctx.__gs.awaitingResolution||ctx.__gs.turnCount!==before);
   console.log("hold OK",process.env.HOLD);process.exit(0);
