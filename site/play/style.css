@@ -2843,3 +2843,7 @@ body { overflow-y: auto; }
   .setup-overlay { padding:12px; }
   .setup-card { padding:18px 16px; }
 }
+.night-qr { width:min(255px,68vw,39vh); margin:12px auto; background:white; border-radius:12px; overflow:hidden; }
+.night-qr svg { display:block; width:100%; height:auto; }
+#arrivalOverlay .arrival-card { text-align:center; }
+#arrivalOverlay .arrival-card > button { display:block; margin:14px auto; }

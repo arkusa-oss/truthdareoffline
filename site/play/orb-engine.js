@@ -164,6 +164,7 @@ function advanceChapter() {
     gameState.chapterIndex += 1;
     gameState.turnInChapter = 0;
     var newChapter = getCurrentChapter();
+    if (typeof OrbSecrets !== "undefined") OrbSecrets.stage();
     document.body.className = "stage-" + newChapter;
     if (window.OrbStats) OrbStats.stage(newChapter, gameState.turnCount);
     // Transition the atmosphere canvas to the new stage
@@ -438,18 +439,19 @@ function updateModeIndicator() {
   var role = document.getElementById("hostRole");
   if (role) {
     document.getElementById("roleField").hidden = count < 3;
+    var previous = role.value;
     role.replaceChildren();
-    var none = document.createElement("option");
-    none.value = "";
-    none.textContent = GAME_LANG === "es" ? "Sin asignar" : "Unassigned";
-    role.appendChild(none);
-    gameState.players.forEach(function(p) {
+    function option(value,label) {
       var opt = document.createElement("option");
-      opt.value = p.id;
-      opt.textContent = p.name;
+      opt.value = value;
+      opt.textContent = label;
       role.appendChild(opt);
-      if (p.isSeducer) opt.selected = true;
-    });
+    }
+    option("random", GAME_LANG === "es" ? "Lyra elige al azar" : "Lyra chooses randomly");
+    option("off", GAME_LANG === "es" ? "Sin seductor" : "No seducer");
+    gameState.players.forEach(function(p) { option(String(p.id),p.name); });
+    role.value = previous || "random";
+    if (!role.value) role.value = "random";
   }
   var coupleTypeEl = document.getElementById("setupCoupleType");
   if (count === 0) {
@@ -707,23 +709,9 @@ function hideFeedbackPanel() {
 
 // dryRun: return who would be picked without touching rotation state (used by
 // the AI Author to prefetch the next prompt while the current one plays).
-function chooseNextPlayer(dryRun) {
+function chooseNextPlayer(dryRun, requested) {
   var players = gameState.players;
   if (!players.length) return null;
-
-  // Seducer weighting system: seducer gets more turns as the game escalates
-  var chapter = getCurrentChapter();
-  var seducerWeightBonus = 0;
-
-  // Seducer takes the lead — they get significantly more turns at every stage.
-  // Base weight for non-seducers is 3, so a +4 bonus means seducer is ~2.3× more likely.
-  if (chapter === "personal") seducerWeightBonus = 2;
-  else if (chapter === "playful") seducerWeightBonus = 3;
-  else if (chapter === "flirty") seducerWeightBonus = 4;
-  else if (chapter === "suggestive") seducerWeightBonus = 5;
-  else if (chapter === "intimate") seducerWeightBonus = 6;
-  else if (chapter === "erotic") seducerWeightBonus = 7;
-  else if (chapter === "taboo") seducerWeightBonus = 8;
 
   // Anti-repeat: max 2 consecutive turns for the same player.
   // After 2 in a row, force a different player.
@@ -741,10 +729,6 @@ function chooseNextPlayer(dryRun) {
 
     var weight = 3; // base weight for fair distribution
 
-    if (player.isSeducer && seducerWeightBonus > 0) {
-      weight += seducerWeightBonus;
-    }
-
     // Penalise the last actor to reduce back-to-back even below the hard cap
     if (gameState.lastActor === player.name) {
       weight = Math.max(1, weight - 2);
@@ -761,7 +745,7 @@ function chooseNextPlayer(dryRun) {
   }
 
   // Random selection from weighted pool
-  var selectedPlayer = randomFrom(weighted);
+  var selectedPlayer = requested && weighted.indexOf(requested) >= 0 ? requested : randomFrom(weighted);
   if (dryRun) return selectedPlayer.name;
   var selectedIndex = players.indexOf(selectedPlayer);
   gameState.currentPlayerIndex = selectedIndex;
@@ -779,6 +763,7 @@ function chooseNextPlayer(dryRun) {
 }
 
 function chooseTarget(actorName, prompt) {
+  var chapter = getCurrentChapter();
   var actorObj = getPlayerByName(actorName);
   if (!actorObj) return null;
   var others = getOtherPlayerNames(actorName);
@@ -852,29 +837,6 @@ function chooseTarget(actorName, prompt) {
     // Cross-couple bonus: non-partners get a small boost to encourage mixing
     if (actorObj.partner && actorObj.partner !== name && others.length >= 2) {
       weight += 1;
-    }
-
-    // SEDUCER BIAS: Scale targeting based on who's acting and who's potential target
-    var chapter = getCurrentChapter();
-    var stageIndex = CHAPTER_ORDER.indexOf(chapter);
-    var seducerStageMultiplier = Math.max(1, stageIndex / 3); // scales from 1 in early stages to ~2.3 in taboo
-
-    var seducerObj = gameState.players.find(function(p) { return p.isSeducer; });
-    if (seducerObj) {
-      if (actorObj.isSeducer) {
-        // Seducer acting: prefer non-partner targets (push boundaries)
-        var targetObj = getPlayerByName(name);
-        var bonus = Math.round(2 * seducerStageMultiplier);
-        if (targetObj && (!actorObj.partner || actorObj.partner !== name)) {
-          weight += bonus; // non-partners get big boost
-        } else if (targetObj && actorObj.partner === name) {
-          weight += Math.round(1 * seducerStageMultiplier); // partner still gets small boost
-        }
-      } else if (seducerObj.name === name) {
-        // Non-seducer acting: seducer is frequent target (center of attention)
-        var bonus = Math.round(2 * seducerStageMultiplier);
-        weight += bonus;
-      }
     }
 
     // VULNERABILITY BIAS: Lyra targets the most guarded players
@@ -3233,6 +3195,12 @@ function startUndressChoice(response) {
 }
 
 function recordFeedback(response) {
+  if (gameState.lastPrompt && gameState.lastPrompt._secretFinal) {
+    hideFeedbackPanel();
+    gameState.lastPrompt = null;
+    OrbSecrets.finish();
+    return;
+  }
   // A table choice is final, without an audience vote or a penalty for passing.
   if (gameState.lastPrompt && gameState.lastPrompt._observer) {
     if (!gameState.awaitingResolution) return;
@@ -3858,6 +3826,7 @@ function nextTurn() {
   gameState.turnCount += 1;
 
   // Override player selection for special modes (follow-through, bridge)
+  var direction = typeof OrbSecrets !== "undefined" ? OrbSecrets.take() : null;
   var player;
   if (gameState.followThroughQueue) {
     // Follow-through: the actor from the queued dare takes the turn
@@ -3880,7 +3849,7 @@ function nextTurn() {
     }
     gameState.lastActor = player;
   } else {
-    player = chooseNextPlayer();
+    player = chooseNextPlayer(false, direction && direction.actor);
   }
 
   // Try AI generation first (if enabled), then fall back to offline
@@ -3928,6 +3897,33 @@ function nextTurn() {
   }
 
   // =========================
+  if (direction) {
+    if (direction.type === "twist" || direction.type === "final") {
+      proceedWithSelected(OrbSecrets.special(direction, player));
+      return;
+    }
+    // A request can only pick an eligible single turn in the current chapter.
+    var pool = getPromptPool().filter(function(p) {
+      return p.chapter === getCurrentChapter() && p.promptType === direction.type &&
+        p.type !== "group" && !p.chain_id && !p.triggerTheme && !isSpinnerPrompt(p) &&
+        !wasRecentlyUsedPrompt(p.id) && promptMatchesGender(p,player) &&
+        !clothingContradiction(p,player) && !undressOverexposed(p,player);
+    });
+    while (pool.length) {
+      var picked = randomFrom(pool);
+      var needsTarget = picked.target === "other" || picked.type === "directed";
+      var target = needsTarget ? chooseTarget(player,picked) : null;
+      var removal = getPromptUndressInfo(picked);
+      if ((!needsTarget || target) && (!picked.target_gender ||
+          (target && getPlayerByName(target).gender === picked.target_gender)) &&
+          (!target || !removal || removal.subject === "actor" || !undressBlockedFor(picked,target,removal))) {
+        proceedWithSelected({prompt:picked, actor:player, target:target});
+        return;
+      }
+      pool.splice(pool.indexOf(picked),1);
+    }
+  }
+
   if (typeof OrbObserver !== "undefined") {
     var observation = OrbObserver.pick(player);
     if (observation) {
@@ -4000,6 +3996,7 @@ function skipTurn() {
 // =========================
 
 function resetGame() {
+  if (typeof OrbSecrets !== "undefined") OrbSecrets.reset();
   // Lyra's memory: before wiping session state, persist what she learned
   try {
     if (gameState.turnCount > 0 && typeof LyraMemory !== "undefined" && gameState.players && gameState.players.length) {

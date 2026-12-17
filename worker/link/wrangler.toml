@@ -1,0 +1,12 @@
+name = "lyra-night-link"
+main = "relay.mjs"
+compatibility_date = "2025-11-01"
+workers_dev = true
+[observability]
+enabled = false
+[[durable_objects.bindings]]
+name = "PAIRS"
+class_name = "Pair"
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Pair"]

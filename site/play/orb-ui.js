@@ -107,7 +107,8 @@ document.addEventListener("keydown", function(e) {
   var tag = (e.target && e.target.tagName || "").toLowerCase();
   if (tag === "input" || tag === "textarea" || tag === "select") return;
   // Don't advance turns before the game has started (setup/rules/intro open)
-  if (document.body.classList.contains("setup-open")) return;
+  if (document.body.classList.contains("setup-open") ||
+      document.querySelector(".rules-overlay:not(.is-hidden)")) return;
   if (rulesOverlayEl && !rulesOverlayEl.classList.contains("is-hidden")) return;
   if (setupOverlayEl && !setupOverlayEl.classList.contains("is-hidden")) return;
   if (!gameState.players.length) return;
@@ -180,7 +181,6 @@ if (introContinueBtn) {
 
 var hostRole = document.getElementById("hostRole");
 if (hostRole) hostRole.onchange = function() {
-  gameState.players.forEach(function(p) { p.isSeducer = String(p.id) === hostRole.value; });
   document.getElementById("hostSettings").open = false;
 };
 

@@ -1,0 +1,61 @@
+(function(){
+  var box=document.getElementById("letter"),link=document.getElementById("link"),note=document.getElementById("notice");
+  var token=location.hash.slice(1);
+  if(token) history.replaceState(null,"",location.pathname);
+  try { if(token) sessionStorage.setItem("invite",token); else token=sessionStorage.getItem("invite")||""; }catch(e){}
+  if(!/^[a-f0-9]{64}\/[a-f0-9]{64}\/[a-f0-9]{48}$/.test(token)){
+    link.textContent="Scan your private code · Escanea tu código privado"; return;
+  }
+  var es=false,online=false,state=null,hidden=false;
+  function t(en,sp){return es?sp:en;}
+  function el(tag,text){var n=document.createElement(tag);n.textContent=text;box.appendChild(n);return n;}
+  function send(action,extra){
+    if(!online || !state) return;
+    if(channel.send(Object.assign({action:action,round:state.round},extra))) note.textContent=t("Sent…","Enviado…");
+  }
+  function button(label,fn){el("button",label).onclick=fn;}
+  function draw(){
+    box.replaceChildren();
+    if(!state || !online) return;
+    link.textContent=state.name+" · "+t("Connected","En línea");
+    if(hidden){button(t("Open my letter","Abrir mi carta"),function(){hidden=false;draw();});return;}
+    el("h1",state.title);
+    el("p",state.text);
+    if(state.role==="offer"){
+      button(t("I accept","Acepto"),function(){send("accept");});
+      button(t("Choose someone else","Elige a otra persona"),function(){send("decline");});
+    }
+    if(state.role==="direct"){
+      var select=el("select","");
+      select.setAttribute("aria-label",t("Next guest","Siguiente invitado"));
+      select.add(new Option(t("Let Lyra choose the guest","Lyra elige al invitado"),""));
+      state.guests.forEach(function(p){select.add(new Option(p.name,p.id));});
+      function queue(type){send(type,{actor:select.value});}
+      button(t("Truth","Verdad"),function(){queue("truth");});
+      button(t("Dare","Reto"),function(){queue("dare");});
+      button(t("Plot twist","Giro inesperado"),function(){queue("twist");});
+      button(t("Lyra decides · clear choice","Lyra decide · cancelar"),function(){send("auto");});
+      el("small",t("One choice for the next eligible turn. A new choice replaces it.","Una orden para el próximo turno disponible. Otra orden la sustituye."));
+      if(state.taboo){
+        el("h1",t("Choose a finale","Elige el final"));
+        [t("The Revelation","La revelación"),t("The Secret Wish","El deseo secreto"),t("The Last Experiment","El último experimento")].forEach(function(title,i){
+          button(title,function(){if(confirm(t("End with this challenge?","¿Terminar con este reto?"))) send("final",{ending:i});});
+        });
+      }
+      button(t("Relinquish the role","Ceder el papel"),function(){if(confirm(t("Let Lyra choose again?","¿Que Lyra vuelva a elegir?"))) send("decline");});
+    }
+    button(t("Hide","Ocultar"),function(){hidden=true;note.textContent="";draw();});
+  }
+  document.addEventListener("visibilitychange",function(){if(document.hidden){hidden=true;note.textContent="";draw();}});
+  var channel=NightChannel.open(token.slice(0,129),1,token.slice(130),function(on){
+    online=on;note.textContent="";
+    link.textContent=on?t("Connected","En línea"):t("Waiting for the table…","Esperando a la mesa…");
+    draw();
+  },function(m){
+    if(m.end){channel.close();try{sessionStorage.removeItem("invite");}catch(e){}
+      state=null;draw();link.textContent=t("The night has ended.","La noche ha terminado.");note.textContent="";return;}
+    if(m.notice){note.textContent=hidden?"":m.notice;return;}
+    if(!m.role) return;
+    state=m;es=m.es;document.documentElement.lang=es?"es":"en";note.textContent="";draw();
+  });
+})();

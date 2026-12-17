@@ -92,7 +92,7 @@
       try { rec = (typeof LyraMemory !== "undefined" && LyraMemory.hasPlayer(p.name)) ? LyraMemory.loadPlayer(p.name) : null; } catch (e) {}
       var revealed = ((gameState.revelations || {})[p.name] || []).map(function(r) { return r.reveal; }).filter(Boolean).slice(-6);
       return {
-        name: p.name, gender: p.gender, partner: p.partner || null, isSeducer: !!p.isSeducer,
+        name: p.name, gender: p.gender, partner: p.partner || null,
         removed: (gameState.memory.clothingRemoved[p.name] || []).slice(),
         fullyUndressed: !!(gameState.memory.fullyUndressed && gameState.memory.fullyUndressed[p.name]),
         traits: traitList(p.name),

@@ -1,0 +1,124 @@
+#!/usr/bin/env node
+// Run node secrets_test.js locally. Add --live for an opt-in relay smoke test
+// with synthetic names only (requires ws, installed with jsdom).
+'use strict';
+var fs = require('fs'), vm = require('vm'), path = require('path');
+var JSDOM = require(path.join(process.cwd(), 'node_modules/jsdom')).JSDOM;
+
+var failures = [];
+function check(label, cond, extra) { console.log((cond ? 'ok   ' : 'FAIL ') + label + (cond ? '' : (extra ? '  -> ' + extra : ''))); if (!cond) failures.push(label); }
+
+var html = fs.readFileSync(__dirname + '/index.html', 'utf8');
+var dom = new JSDOM(html, { runScripts: 'outside-only', pretendToBeVisual: true });
+var w = dom.window, d = w.document, store = {};
+Object.defineProperty(w, 'localStorage', { value: { getItem: function (k) { return k in store ? store[k] : null; }, setItem: function (k, v) { store[k] = String(v); }, removeItem: function (k) { delete store[k]; } } });
+w.matchMedia = function () { return { matches: false, addListener: function () {}, removeListener: function () {} }; };
+w.requestAnimationFrame = function (fn) { return setTimeout(fn, 0); };
+w.scrollTo = function () {}; w.alert = function (m) { throw new Error('alert: ' + m); }; w.confirm = function () { return true; };
+w.HTMLMediaElement.prototype.play = function () { return Promise.resolve(); }; w.HTMLMediaElement.prototype.pause = function () {};
+w.ORB_AI_ENDPOINT = '';
+
+var ctx = dom.getInternalVMContext();
+['prompts_v2.js', 'couples_prompts_v2.js', 'couples_prompts_early.js', 'translations_es.js', 'orb-voice.js', 'orb-data.js', 'orb-templates.js',
+ 'orb-state.js', 'orb-memory.js', 'orb-engine.js', 'orb-observer.js', 'orb-story.js', 'ai_orb.js', 'orb-music.js', 'orb-ui.js'].forEach(function (f) {
+  try { vm.runInContext(fs.readFileSync(__dirname + '/' + f, 'utf8'), ctx, { filename: f }); }
+  catch (e) { failures.push('LOAD ERROR ' + f + ': ' + e.message); }
+});
+vm.runInContext('globalThis.__gs = gameState;', ctx);
+function vis(id) { return !d.getElementById(id).classList.contains('is-hidden'); }
+function q(sel) { return d.querySelector(sel); }
+function qa(sel) { return Array.prototype.slice.call(d.querySelectorAll(sel)); }
+
+// ── 1. Theme selectable, checklist renders grouped, flags persist ──
+d.getElementById('splashEnterBtn').click();
+check('invitation requires adult confirmation', d.getElementById('introContinueBtn').disabled);
+d.getElementById('ageConfirmInput').click();
+d.getElementById('introContinueBtn').click();
+check('prep opens directly after invitation', vis('storyOverlay'));
+q('#storyOverlay [data-world=""]').click();
+check('Classic skips the prep list', !q('#storyOverlay .story-checklist') && !q('#storyOverlay .story-prop-list'));
+const assert=require("node:assert/strict"),live=process.argv.includes("--live");
+const sockets=new Map();
+class LocalSocket {
+  constructor(url) {
+    this.readyState=1;
+    this.room=url.slice(0,-1);
+    var peer=sockets.get(this.room);
+    if (!peer) sockets.set(this.room,this);
+    else {
+      this.peer=peer;peer.peer=this;
+      setImmediate(()=>{peer.onmessage({data:"online"});this.onmessage({data:"online"});});
+    }
+  }
+  send(data) {
+    if(data==="ping") this.onmessage({data:"pong"});
+    else if(this.peer) setImmediate(()=>this.peer.onmessage({data:data}));
+  }
+  close(){this.readyState=3;}
+}
+const ws=live?require("ws"):LocalSocket;
+function load(win,file){win.eval(fs.readFileSync(file,"utf8"))}
+function prepare(win){
+  win.TextEncoder=TextEncoder;
+  Object.defineProperty(win.crypto,"subtle",{value:crypto.subtle});
+  win.WebSocket=live ? class extends ws {constructor(url,protocol){super(url,protocol,{origin:'https://lyrasorb.com'});this.on("error",console.error)}} : LocalSocket;
+  win.confirm=()=>true;
+  load(win,'night-channel.js');
+}
+dom.reconfigure({url:'https://lyrasorb.com/play/'});
+prepare(w);
+for(const f of ['qr.js','orb-secrets.js'])vm.runInContext(fs.readFileSync(f,'utf8'),ctx)
+var last,original=w.qrcode;
+w.qrcode=(...args)=>{var o=original(...args),add=o.addData;o.addData=x=>{last=x;add(x)};return o}
+async function wait(fn){for(let i=0;i<200;i++){if(fn())return;await new Promise(r=>setTimeout(r,80))}throw Error("Timeout "+fn)}
+function click(win,str){let b=Array.from(win.document.querySelectorAll('button')).find(b=>b.textContent===str);assert(b,str);b.click()}
+(async()=>{
+q('[data-world=secret_banquet]').click();q('#storyOverlay .story-footer button').click();
+for(let n of ['Alice','Betty','Chris']){q('#playerNameInput').value=n;q('#addPlayerBtn').click()}
+assert.equal(q('#hostRole').value,'random');
+q('#startGameBtn').click();qa('.arrival-guest').forEach(b=>b.click());q('.arrival-actions .rules-enter-btn').click();
+let phones=[];
+for(let i=0;i<3;i++){
+ last=null;click(w,'Open privately');q('[data-tag=rather_not_say]').click();q('[data-dress-done]').click();
+ await wait(()=>last);assert(q('.night-qr svg'));
+ var phone=new JSDOM(fs.readFileSync("secret.html","utf8"),{url:last,runScripts:"outside-only",pretendToBeVisual:true}).window;
+ prepare(phone);load(phone,'secret.js');phones.push(phone);
+ await wait(()=>q('.night-qr').hidden);
+ click(w,'Seal my letter');
+}
+console.log("3 paired")
+const offers=()=>phones.filter(p=>p.document.body.textContent.includes("I accept"));
+await wait(()=>offers().length===1);
+let first=offers()[0];click(first,'Choose someone else');
+await wait(()=>offers().length===1 && offers()[0]!==first);
+let boss=offers()[0];click(boss,'I accept');await wait(()=>boss.document.querySelector('select'));
+assert.equal(ctx.__gs.players.filter(x=>x.isSeducer).length,1)
+console.log("private redraw OK");
+assert(!first.document.querySelector('select'));
+if (!live) {
+  // A non-director cannot take control even if they know a valid round number.
+  let idx=phones.indexOf(first);
+  let socket=[...sockets.values()][idx];
+  for(let n=0;n<12;n++) socket.onmessage({data:JSON.stringify({round:n,action:"truth",actor:"3"})});
+  assert.equal(ctx.OrbSecrets.take(),null);
+}
+q('#toastDismissBtn').click();
+boss.document.querySelector('select').value='2';click(boss,'Truth');
+await wait(()=>boss.document.body.textContent.includes("Queued"));
+ctx.nextTurn();
+assert.equal(ctx.__gs.currentPlayer,'Betty');assert.equal(ctx.__gs.lastPrompt.promptType,'truth');
+console.log('manual truth OK')
+click(boss,'Dare');await wait(()=>boss.document.body.textContent.includes('Queued'));
+ctx.__gs.followThroughQueue={actor:'Alice'};assert.equal(ctx.OrbSecrets.take(),null);ctx.__gs.followThroughQueue=null;
+ctx.__gs.awaitingResolution=false;ctx.nextTurn();assert.equal(ctx.__gs.lastPrompt.promptType,'dare');
+click(boss,'Plot twist');await wait(()=>boss.document.body.textContent.includes('Give someone else'));boss.document.querySelector('select').value='1';
+click(boss,'Plot twist');await wait(()=>boss.document.body.textContent.includes('Queued'));
+click(boss,'Lyra decides · clear choice');await wait(()=>boss.document.querySelector('#notice').textContent==='Lyra decides.');
+assert.equal(ctx.OrbSecrets.take(),null);console.log('dare, priority and cancel OK');
+ctx.__gs.chapterIndex=6;ctx.OrbSecrets.stage();
+await wait(()=>boss.document.body.textContent.includes('The Last Experiment'));
+click(boss,'The Last Experiment');await wait(()=>boss.document.body.textContent.includes('Queued'));
+ctx.__gs.awaitingResolution=false;ctx.nextTurn();assert(ctx.__gs.lastPrompt._secretFinal);ctx.recordFeedback("pass");
+await wait(()=>phones.every(p=>p.document.body.textContent.includes("night has ended")));
+console.log('finale pass & revoke OK');assert.equal(failures.length,0);process.exit(0)
+})().catch(e=>{console.error(e);console.log(q('#arrivalOverlay').textContent.slice(0,200));process.exit(1)})

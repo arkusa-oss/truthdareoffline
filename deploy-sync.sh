@@ -21,6 +21,11 @@ GAME_FILES=(
   orb-memory.js
   orb-engine.js
   orb-observer.js
+  qr.js
+  night-channel.js
+  orb-secrets.js
+  secret.html
+  secret.js
   orb-story.js
   orb-analytics.js
   orb-music.js

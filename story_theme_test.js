@@ -71,7 +71,7 @@ check('visible selection resets for next guest', q('.gender-choices [aria-presse
 q('#hostSettings').open = true;
 q('#hostRole').value = String(ctx.__gs.players[1].id);
 q('#hostRole').dispatchEvent(new w.Event('change'));
-check('host role stays off the roster', ctx.__gs.players[1].isSeducer && !q('#hostSettings').open && !/Seducer/.test(q('#setupPlayerList').textContent));
+check('host role stays off the roster', q("#hostRole").value === String(ctx.__gs.players[1].id) && !q('#hostSettings').open && !/Seducer/.test(q('#setupPlayerList').textContent));
 d.getElementById('startGameBtn').click();
 check('starting a night never shows a farewell recap', !q('#lyraRecapOverlay'));
 check('arrival overlay shown before the opening toast', vis('arrivalOverlay') && d.getElementById('toastOverlay').classList.contains('is-hidden'));

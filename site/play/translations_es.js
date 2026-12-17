@@ -3054,7 +3054,7 @@ var TRANSLATIONS_ES = {
     "exp.enter": "Elige la historia de esta noche",
     "exp.object": "Traer un objeto misterioso",
     "exp.host": "Anfitrión · Música, idioma, roles e IA",
-    "exp.role": "Elige al seductor en privado",
+    "exp.role": "Papel secreto · solo móviles conectados",
     "exp.adapt": "Usar las elecciones de esta noche en retos posteriores",
     "controls.play": "Jugar",
     "controls.skip": "Saltar",

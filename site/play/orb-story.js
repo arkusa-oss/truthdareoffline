@@ -819,6 +819,11 @@ var OrbStory = (function() {
           "IA en la nube activada. Se envían nombres, perfiles, prendas declaradas y datos de la partida." :
           "Cloud AI is on. Names, profiles, clothing choices and game details are sent for prompt generation."));
       }
+      if (typeof OrbSecrets !== "undefined" && OrbSecrets.enabled()) {
+        card.appendChild(el("p", "arrival-privacy", GAME_LANG === "es" ?
+          "Preparen sus móviles. Conectar es opcional. El móvil elegido recibirá los nombres de los invitados." :
+          "Have your phones ready. Pairing is optional. The chosen phone receives guest names."));
+      }
       var grid = el("div", "arrival-guests");
       var inSet = Object.create(null);
       var cont = el("button", "rules-enter-btn", esc(T("story.arrival.continue", "Everyone is in")));
@@ -845,7 +850,9 @@ var OrbStory = (function() {
       actions.appendChild(cont);
       actions.appendChild(back);
       card.appendChild(actions);
-      cont.addEventListener("click", function() { players.forEach(function(p) { p.checkedIn = true; }); if (ac) stepDress(0); else finish(); });
+      cont.addEventListener("click", function() { players.forEach(function(p) { p.checkedIn = true; }); if (typeof OrbSecrets !== "undefined" && OrbSecrets.enabled()) {
+          OrbSecrets.start(card,finish,ac ? askDress : null);
+        } else if (ac) stepDress(0); else finish(); });
     }
 
     function stepDress(i) {
@@ -861,7 +868,7 @@ var OrbStory = (function() {
       me.addEventListener("click", function() { askDress(i); });
     }
 
-    function askDress(i) {
+    function askDress(i, afterDress) {
       var p = players[i];
       card.innerHTML = "";
       card.appendChild(el("div", "rules-kicker", "Lyra"));
@@ -891,6 +898,7 @@ var OrbStory = (function() {
       var actions = el("div", "arrival-actions"); actions.appendChild(doneBtn); card.appendChild(actions);
       doneBtn.addEventListener("click", function() {
         setClothingTags(p.name, Object.keys(picked));
+        if (afterDress) { afterDress(); return; }
         card.innerHTML = "";
         card.appendChild(el("div", "rules-kicker", "Lyra"));
         card.appendChild(el("p", "arrival-question", "“" + esc(T("story." + sid + ".remember", ac.remember)) + "”"));
