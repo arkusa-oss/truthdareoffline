@@ -4002,7 +4002,7 @@ function skipTurn() {
 function resetGame() {
   // Lyra's memory: before wiping session state, persist what she learned
   try {
-    if (typeof LyraMemory !== "undefined" && gameState.players && gameState.players.length) {
+    if (gameState.turnCount > 0 && typeof LyraMemory !== "undefined" && gameState.players && gameState.players.length) {
       LyraMemory.saveAll();
       showLyraRecap();
     }

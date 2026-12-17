@@ -73,6 +73,7 @@ q('#hostRole').value = String(ctx.__gs.players[1].id);
 q('#hostRole').dispatchEvent(new w.Event('change'));
 check('host role stays off the roster', ctx.__gs.players[1].isSeducer && !q('#hostSettings').open && !/Seducer/.test(q('#setupPlayerList').textContent));
 d.getElementById('startGameBtn').click();
+check('starting a night never shows a farewell recap', !q('#lyraRecapOverlay'));
 check('arrival overlay shown before the opening toast', vis('arrivalOverlay') && d.getElementById('toastOverlay').classList.contains('is-hidden'));
 check('check-in blurb present, mechanics not revealed', /18\+/.test(q('#arrivalOverlay').textContent) && !/wardrobe|stockings thread|lingerie/.test(q('#arrivalOverlay').textContent));
 var cont = qa('#arrivalOverlay .rules-enter-btn')[0];
