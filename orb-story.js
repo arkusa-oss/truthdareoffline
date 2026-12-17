@@ -409,6 +409,7 @@ var OrbStory = (function() {
     var old = narrative();
     var fresh = emptyNarrative();
     fresh.storyId = old.storyId;
+    fresh.experiment = old.experiment;
     fresh.props = old.props || {};
     fresh.limits = old.limits || {};
     fresh.flags = old.flags || {};
@@ -663,6 +664,19 @@ var OrbStory = (function() {
       var st = activeStory();
       body.appendChild(el("p", "rules-intro story-intro", "“" + esc(T("story." + st.id + ".intro", st.intro)) + "”"));
 
+      if (typeof OrbObserver !== "undefined") {
+        var label = el("label", "rules-intro story-intro");
+        var toggle = el("input");
+        toggle.type = "checkbox";
+        toggle.id = "firstExperiment";
+        toggle.checked = n2.experiment !== false;
+        toggle.onchange = function() { narrative().experiment = toggle.checked; };
+        label.appendChild(toggle);
+        label.appendChild(document.createTextNode(GAME_LANG === "es" ?
+          " El primer experimento de Lyra · Tus elecciones se ven en la mesa y guían retos de esta noche." :
+          " Lyra’s First Experiment · Choices are visible at the table and shape tonight’s dares."));
+        body.appendChild(label);
+      }
       var listTitle = el("div", "intro-section-title story-list-title");
       body.appendChild(listTitle);
       var list = el("div", st.hostChecklist ? "story-checklist" : "story-prop-list");
@@ -1006,7 +1020,7 @@ var OrbStory = (function() {
     var _recordFeedback = recordFeedback;
     recordFeedback = function(response) {
       try {
-        if (isActive() && gameState.lastPrompt) {
+        if (isActive() && gameState.lastPrompt && !gameState.lastPrompt._observer) {
           var p = gameState.lastPrompt;
           var actor = gameState.currentPlayer;
           var target = gameState.lastResolvedTarget;

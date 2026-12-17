@@ -26,7 +26,7 @@ w.ORB_AI_ENDPOINT = '';
 
 var ctx = dom.getInternalVMContext();
 ['prompts_v2.js', 'couples_prompts_v2.js', 'couples_prompts_early.js', 'translations_es.js', 'orb-voice.js', 'orb-data.js', 'orb-templates.js',
- 'orb-state.js', 'orb-memory.js', 'orb-engine.js', 'orb-story.js', 'ai_orb.js', 'orb-music.js', 'orb-ui.js'].forEach(function (f) {
+ 'orb-state.js', 'orb-memory.js', 'orb-engine.js', 'orb-observer.js', 'orb-story.js', 'ai_orb.js', 'orb-music.js', 'orb-ui.js'].forEach(function (f) {
   try { vm.runInContext(fs.readFileSync(__dirname + '/' + f, 'utf8'), ctx, { filename: f }); }
   catch (e) { failures.push('LOAD ERROR ' + f + ': ' + e.message); }
 });
@@ -159,6 +159,53 @@ var noPass = pool.filter(function (p) { return !hasPass(p); });
 check('every curated prompt, beat and thread prompt offers PASS (' + pool.length + ' checked)', noPass.length === 0, noPass.slice(0, 3).map(function (p) { return p.id; }).join(','));
 var offer = { id: 'SB_OFFER_x', type: 'self', promptType: 'truth', text: 'x', _options: [{ label: 'Handed a pair' }, { label: "We'll pretend" }] };
 check('the stockings offer keeps a PASS button next to its own answers', hasPass(offer) && qa('#feedbackPanel .feedback-buttons button').length === 3);
+
+// Exercise real answer buttons, scoring, revision, routing and fresh nights.
+var O = ctx.OrbObserver, gs = ctx.__gs;
+var timer = w.setTimeout;
+w.setTimeout = function () {}; // advance stages explicitly instead of auto-playing
+function observe(stage, name) {
+  gs.chapterIndex = gs.chapters.indexOf(stage);
+  gs.turnCount += 2;
+  var sel = O.pick(name);
+  if (!sel) return null;
+  gs.lastPrompt = sel.prompt;
+  gs.currentPlayer = name;
+  gs.awaitingResolution = true;
+  ctx.showFeedbackPanel(sel.prompt);
+  return sel.prompt;
+}
+function tap(index) { qa('#feedbackPanel .feedback-buttons button')[index].click(); }
+check('experiment enabled in Banquet', O.active());
+var first = observe('personal','Hans');
+check('question offers pass', hasPass(first));
+tap(0);
+check('actual option stored and scored', gs.narrative.observer.people.Hans.answers.spark === 'eyes' && hans.score > 0);
+check('cooldown avoids consecutive observations', !O.pick('Grecia'));
+observe('personal','Grecia');
+var before = gs.momentum;
+tap(2);
+check('pass leaves no answer or penalty', !gs.narrative.observer.people.Grecia.answers.style &&
+  gs.narrative.observer.people.Grecia.blocked.style && before === gs.momentum);
+observe('playful','Hans'); tap(1);
+check('first choice changes the dare', /five-second/.test(observe('flirty','Hans').text));
+tap(0);
+observe('suggestive','Hans'); tap(1);
+check('revised choice combined with second preference', /Voice and mystery/.test(observe('erotic','Hans').text));
+tap(0);
+check('no repeat within chapter', !observe('erotic','Hans'));
+gs.followThroughQueue = {actor:'Hans'};
+check('queued play takes priority', !observe('taboo','Hans'));
+gs.followThroughQueue = null;
+S.beginNight();
+check('new night has no Observer answers', !gs.narrative.observer);
+gs.narrative.experiment = false;
+check('switch disables experiment', !observe('personal','Hans'));
+gs.narrative.experiment = true;
+gs.turnCount = gs.turnInChapter = 0;
+gs.lastPrompt = null;
+gs.awaitingResolution = false;
+w.setTimeout = timer;
 
 // ── 5. Pass costs a sip/swap, never a hard stop: the game continues ──
 ctx.__gs.chapterIndex = 0;

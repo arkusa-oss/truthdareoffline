@@ -2006,6 +2006,7 @@ function maybePickSpinner(chapter) {
 }
 
 function selectPrompt(actorName) {
+  var observing = typeof OrbObserver !== "undefined" && OrbObserver.active();
   var chapter = getCurrentChapter();
   var role = getCurrentRole();
 
@@ -2032,7 +2033,7 @@ function selectPrompt(actorName) {
       return { prompt: cplSpinner, actor: actorName, target: chooseTarget(actorName, cplSpinner) };
     }
     // Couples profiling: use _couplesOnly prompts in personal stage
-    if (chapter === "personal" && !gameState.profilingComplete[actorName]) {
+    if (!observing && chapter === "personal" && !gameState.profilingComplete[actorName]) {
       var cpfPrompts = PROFILING_PROMPTS.filter(function(p) {
         return p._couplesOnly && p.chapter === chapter && !wasRecentlyUsedPrompt(p.id) &&
           promptMatchesGender(p, actorName) &&
@@ -2089,7 +2090,7 @@ function selectPrompt(actorName) {
 
   // 3.2 PROFILING PRIORITY: In personal stage, prioritize profiling prompts
   //     so each player gets psychological profile questions before generic ones.
-  if (chapter === "personal" && !gameState.profilingComplete[actorName]) {
+  if (!observing && chapter === "personal" && !gameState.profilingComplete[actorName]) {
     // Find profiling prompts this player hasn't answered yet
     var availableProfilePrompts = PROFILING_PROMPTS.filter(function(p) {
       // Couples-only partner-quiz prompts don't belong in group play
@@ -2123,7 +2124,7 @@ function selectPrompt(actorName) {
 
   // 3.3 JEALOUSY PROBES: In playful stage, some jealousy probes fire for partnered players
   //     who haven't been profiled on jealousy yet.
-  if (chapter === "playful" && !gameState.memory.jealousy[actorName]) {
+  if (!observing && chapter === "playful" && !gameState.memory.jealousy[actorName]) {
     var actorPlayerObj = getPlayerByName(actorName);
     if (actorPlayerObj && actorPlayerObj.partner) {
       var jealousyProbes = PROFILING_PROMPTS.filter(function(p) {
@@ -2967,6 +2968,7 @@ function resolvePromptFlow(prompt, player, target) {
     // Store in history for back/forward navigation
     var displayText = injectPromptText(prompt, player, target);
     gameState.promptHistory.push({
+      observer: !!prompt._observer,
       text: displayText,
       player: (prompt.type === "group") ? T("player.everyone", "EVERYONE") : (player || ""),
       target: target || null,
@@ -3157,6 +3159,8 @@ function recordPromptCompletion(prompt, response) {
     };
   }
 
+  if (prompt._observer) return;
+
   // Truth→Dare follow-through: if a truth was completed, check if it triggers a follow-up dare
   if ((response === "done" || response === "answered") && prompt.promptType === "truth" && !prompt.chain_id) {
     var promptText = (prompt.text || "").toLowerCase();
@@ -3244,6 +3248,19 @@ function startUndressChoice(response) {
 }
 
 function recordFeedback(response) {
+  // A table choice is final, without an audience vote or a penalty for passing.
+  if (gameState.lastPrompt && gameState.lastPrompt._observer) {
+    if (!gameState.awaitingResolution) return;
+    var result = OrbObserver.settle(gameState.lastPrompt, gameState.currentPlayer, response);
+    if (!result) return;
+    hideFeedbackPanel();
+    if (result !== "pass") {
+      gameState.momentum = clamp(gameState.momentum + 1, 0, 10);
+      gameState.recentRefusals = 0;
+    }
+    finalizePromptAfterFeedback(result);
+    return;
+  }
   // Choice-undress dare completed: ask which layer came off before anything else
   if ((response === "done" || response === "answered") && gameState.lastPrompt &&
       gameState.lastPrompt._undressChoices && !gameState.undressChoiceActive) {
@@ -3926,6 +3943,14 @@ function nextTurn() {
   }
 
   // =========================
+  if (typeof OrbObserver !== "undefined") {
+    var observation = OrbObserver.pick(player);
+    if (observation) {
+      proceedWithSelected(observation);
+      return;
+    }
+  }
+
   // AI AUTHOR: Lyra writes the prompt (ai_orb.js); the engine validates it.
   // Chains, follow-throughs and bridges were handled above; story beats keep
   // their place; anything Lyra can't deliver falls back to the curated pool.

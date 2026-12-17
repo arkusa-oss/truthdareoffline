@@ -109,7 +109,7 @@
     Object.keys(gameState.pairAffinity || {}).forEach(function(k) {
       if (gameState.pairAffinity[k] >= 3) chem.push(k.replace("|", " & ") + " (" + gameState.pairAffinity[k] + ")");
     });
-    var recent = gameState.promptHistory.slice(-RECENT_TURNS).map(function(h) {
+    var recent = gameState.promptHistory.filter(function(h) { return !h.observer; }).slice(-RECENT_TURNS).map(function(h) {
       return { chapter: h.chapter, actor: h.player, target: h.target || null, type: h.promptType || null, response: outcomes[h.turn] || null, text: String(h.text || "").slice(0, 160) };
     });
     var lastTypes = gameState.promptHistory.slice(-4).map(function(h) { return h.promptType || "?"; });
@@ -348,7 +348,7 @@
   if (typeof recordFeedback === "function") {
     var _recordFeedback = recordFeedback;
     recordFeedback = function(response) {
-      try { if (gameState.lastPrompt) outcomes[gameState.turnCount] = response; } catch (e) {}
+      try { if (gameState.lastPrompt && !gameState.lastPrompt._observer) outcomes[gameState.turnCount] = response; } catch (e) {}
       return _recordFeedback.apply(this, arguments);
     };
   }

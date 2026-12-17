@@ -175,6 +175,7 @@ var LOAD_ORDER = [
   'orb-state.js',
   'orb-memory.js',
   'orb-engine.js',
+  'orb-observer.js',
   'orb-story.js'
 ];
 
@@ -496,6 +497,9 @@ function playGame(config) {
         var response = Math.random() < 0.9 ? 'done' : 'pass';
         var prompt = g.gameState.lastPrompt;
         if (prompt && prompt.promptType === 'truth' && response === 'done') response = 'answered';
+        if (prompt && prompt._observer && prompt._options && response === 'answered') {
+          response = prompt._options[Math.floor(Math.random() * prompt._options.length)].response;
+        }
         // Maintain the sim-side clothing ledger BEFORE completing the prompt
         if ((response === 'done') && prompt) {
           var ui = g.getPromptUndressInfo(prompt);

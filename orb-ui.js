@@ -574,13 +574,17 @@ buildOrbNameWheel();
     var _recordFeedback = recordFeedback;
     recordFeedback = function(response) {
       var p = findPlayer(gameState.currentPlayer);
+      var observation = gameState.lastPrompt && gameState.lastPrompt._observer;
+      if (observation && !gameState.awaitingResolution) return;
+      var picked = observation && observation.choices && response.indexOf("observe_") === 0 &&
+        Object.prototype.hasOwnProperty.call(observation.choices, response.slice(8));
       if (p) {
-        if (response === "done" || response === "answered") {
+        if (picked || response === "done" || response === "answered") {
           var base = pointsFor(gameState.lastPrompt);
           p.streak = (p.streak || 0) + 1;
           var bonus = p.streak >= 2 ? (p.streak - 1) * 50 : 0; // streak bonus
           p.score = (p.score || 0) + base + bonus;
-        } else if (response === "pass" || response === "refused") {
+        } else if (!observation && (response === "pass" || response === "refused")) {
           p.streak = 0;
         }
       }
