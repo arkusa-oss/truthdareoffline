@@ -73,6 +73,17 @@ w.qrcode=(...args)=>{var o=original(...args),add=o.addData;o.addData=x=>{last=x;
 async function wait(fn){for(let i=0;i<200;i++){if(fn())return;await new Promise(r=>setTimeout(r,80))}throw Error("Timeout "+fn)}
 function click(win,str){let b=Array.from(win.document.querySelectorAll('button')).find(b=>b.textContent===str);assert(b,str);b.click()}
 (async()=>{
+const trivia=vm.runInContext('MINIGAME_PROMPTS.find(p=>p.minigame==="trivia")',ctx);
+assert(trivia.text.includes("?"));
+ctx.showFeedbackPanel(trivia);
+click(w,"Reveal answer");assert(q("#feedbackPanel").textContent.includes("Uranus"));
+ctx.hideFeedbackPanel();
+const guest={};
+const answer="I thought I knew exactly what I wanted when I walked into the room tonight, but confidence and a mischievous smile.";
+assert(ctx.OrbThreads.remember(guest,answer,1));
+assert.equal(guest.clues[0].answer,answer);
+assert.equal(guest.clues[0].key,"smile");
+assert(guest.clues[0].quote.includes("mischievous smile"));
 q('[data-world=secret_banquet]').click();q('#storyOverlay .story-footer button').click();
 for(let n of ['Alice','Betty','Chris']){q('#playerNameInput').value=n;q('#addPlayerBtn').click()}
 const pair=q('.guest-partner');
@@ -210,8 +221,8 @@ click(boss,'Dare');await wait(()=>boss.document.body.textContent.includes('Queue
 ctx.__gs.followThroughQueue={actor:'Alice'};assert.equal(ctx.OrbSecrets.take(),null);ctx.__gs.followThroughQueue=null;
 ctx.__gs.awaitingResolution=false;ctx.nextTurn();assert.equal(ctx.__gs.lastPrompt.promptType,'dare');
 if(ctx.__gs.lastPrompt.type!=="group" && !ctx.isSpinnerPrompt(ctx.__gs.lastPrompt)){
-  await wait(()=>q("#tableTalk .holdMic"));
-  await wait(()=>betty.document.querySelector("#answer .holdMic"));
+  assert(!q("#tableTalk .holdMic"));
+  assert(!betty.document.querySelector("#answer .holdMic"));
 }
 click(boss,'Plot twist');await wait(()=>boss.document.body.textContent.includes('Give someone else'));boss.document.querySelector('select').value='1';
 click(boss,'Plot twist');await wait(()=>boss.document.body.textContent.includes('Queued'));

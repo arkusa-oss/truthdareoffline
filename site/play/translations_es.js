@@ -2916,7 +2916,7 @@ var TRANSLATIONS_ES = {
     MINI_01: { text: "¡Ronda rápida! Todos tienen 5 segundos para responder: ¿cuál es tu placer culposo para comer? El más lento toma un trago.", enHash: 2275140513 },
     MINI_02: { text: "¡Dos verdades y una mentira! {player} — dile al grupo tres cosas sobre ti. Todos votan cuál es la mentira.", enHash: 3520676108 },
     MINI_03: { text: "¡Todos votan: ¿quién en este cuarto miente peor? ¡A señalarlo a la cuenta de tres!", enHash: 3359881865 },
-    MINI_04: { text: "¡Reto de trivia! {player} elige una categoría. Todos los demás tienen 10 segundos para responder. El que peor responda toma un trago.", enHash: 3750715522 },
+    MINI_04: { text: "¡Trivia! ¿Qué planeta gira de lado? Cada persona tiene un intento. Revelen juntos la respuesta.", enHash: 3475015489 },
     MINI_05: { text: "¡Torneo de piedra, papel o tijera! Todos juegan contra quien tienen a su izquierda. El que pierda elige pareja y bailan juntos el resto de la canción.", enHash: 1453673737 },
     MINI_06: { text: "¡Todos escriban quién creen que tiene el secreto más interesante de este cuarto. ¡Lo revelan en tres!", enHash: 3067177276 },
     MINI_07: { text: "¡Silla caliente! {player} se sienta en el centro. Todos le hacen una pregunta personal. Hay que responderlas todas.", enHash: 3969438712 },

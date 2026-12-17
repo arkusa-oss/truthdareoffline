@@ -1,12 +1,12 @@
 // One gesture owns one recognition session. Late browser events cannot submit a cancelled turn.
 var LyraHold=(function(){
-  function mount(root,es,submit,dare){
+  function mount(root,es,submit){
     function t(en,sp){return es?sp:en;}
     root.innerHTML='<button type="button" class="holdMic"></button><small role="status"></small><details><summary></summary><form><input autocomplete="off" maxlength="360" required><button></button></form></details>';
     root.style.cssText="pointer-events:auto;position:relative;max-width:95%;margin:4px auto;color:#ffe7c0;text-align:center;line-height:1.3;font-size:14px";
     var mic=root.querySelector("button"),note=root.querySelector("small"),form=root.querySelector("form"),input=form.querySelector("input");
     var SR=window.SpeechRecognition||window.webkitSpeechRecognition,run=null;
-    var label=dare?t("🎙 Hold to react","🎙 Mantén para reaccionar"):t("🎙 Hold to answer","🎙 Mantén para responder");
+    var label=t("🎙 Hold to answer","🎙 Mantén para responder");
     mic.textContent=label;
     mic.style.cssText="touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;display:block;margin:auto;background:#502165;color:white;border:1px solid #eac388;border-radius:26px;padding:12px 22px;font:bold 17px sans-serif;cursor:pointer";
     note.style.display="block";
@@ -17,7 +17,6 @@ var LyraHold=(function(){
     form.querySelector("button").textContent=t("Send","Enviar");
     if(!SR){mic.style.display="none";root.querySelector("details").open=true;
       note.textContent=t("Type or dictate. Send shares the question and answer with Cloudflare AI. Lyra may quote you tonight.","Escribe o dicta. Enviar comparte pregunta y respuesta con la IA de Cloudflare. Lyra puede citarte esta noche.");}
-    if(dare)note.textContent=t("Optional. Browser may process audio online. Send or release shares dare + reply with Cloudflare AI. Slide away to cancel.","Opcional. El navegador puede procesar audio en línea. Enviar o soltar comparte reto y respuesta con la IA de Cloudflare. Desliza fuera para cancelar.");
     function cancel(){
       var r=run;run=null;
       if(!r)return;

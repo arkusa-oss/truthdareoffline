@@ -4,6 +4,8 @@ var OrbThreads=(function(){
   function t(en,es){return GAME_LANG==="es"?es:en;}
   function route(text){
     var s=text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+    if(/\b(smile\w*|grin|sonris\w*|sonreir)\b/.test(s)) return "smile";
+    if(/\b(confiden\w*|bold\w*|seguridad|atrevid\w*)\b/.test(s)) return "confidence";
     if(/\b(danc\w*|music\w*|song|salsa|tango|bail\w*|cancion\w*)\b/.test(s)) return "dance";
     if(/\b(gaze|eyes?|eye contact|mirad\w*|ojos?)\b/.test(s)) return "eyes";
     if(/\b(voice\w*|whisper\w*|voz|voces|susurr\w*)\b/.test(s)) return "voice";
@@ -15,6 +17,14 @@ var OrbThreads=(function(){
   // Each question opens a choice. Only the player's answer decides the ending.
   function arc(key){
     return {
+      smile:[t("Which smile would make you look twice?","¿Qué sonrisa te haría mirar dos veces?"),
+        t("A shy one","Una tímida"),t("A mischievous one","Una traviesa"),
+        t("Give me that shy smile. Now try to hide it.","Enséñame esa sonrisa tímida. Ahora intenta ocultarla."),
+        t("Give the room that mischievous smile. Let them guess what you’re plotting.","Dedica al grupo esa sonrisa traviesa. Que adivinen qué tramas.")],
+      confidence:[t("How do you recognize confidence?","¿Cómo reconoces la seguridad?"),
+        t("The entrance","Al entrar"),t("The first words","Al hablar"),
+        t("Walk in as if the party was waiting for you.","Entra como si la fiesta te estuviera esperando."),
+        t("Give me your most confident opening line. Five words.","Dime tu frase de presentación más segura. Cinco palabras.")],
       dance:[t("What changes the dance more?","¿Qué cambia más el baile?"),
         t("The song","La canción"),t("Who’s watching","Quién mira"),
         t("You chose the song. Hum three notes and show me the first move.","Elegiste la canción. Tararea tres notas y enséñame el primer paso."),
@@ -39,20 +49,27 @@ var OrbThreads=(function(){
         t("A map","Un mapa"),t("A secret","Un secreto"),
         t("You chose a map. Describe a perfect escape in three landmarks. Let us guess the destination.","Elegiste un mapa. Describe tu escapada con tres pistas. Adivinaremos el destino."),
         t("You packed a secret. Invent the one sentence missing from your postcard.","Elegiste un secreto. Inventa la frase que falta en tu postal.")],
-      story:[t("If that were a film, what would you change?","Si fuera una película, ¿qué cambiarías?"),
-        t("The opening","El inicio"),t("The ending","El final"),
-        t("You wanted a new beginning. Give that story an irresistible opening line.","Querías otro inicio. Dale a esa historia una primera frase irresistible."),
-        t("You wanted another ending. Tell me the twist in seven words.","Querías otro final. Cuéntame el giro en siete palabras.")]
+      story:[t("What made you tell me that?","¿Qué te llevó a contarme eso?"),
+        t("An old memory","Un recuerdo"),t("Someone here","Alguien de aquí"),
+        t("Give that memory a movie title. Let the room guess the genre.","Dale a ese recuerdo un título de película. Que adivinen el género."),
+        t("Describe that person in three words. Keep the name to yourself.","Describe a esa persona en tres palabras. Guarda el nombre.")]
     }[key];
   }
   function remember(p,text,turn){
     if(typeof text!=="string") return false;
     var quote=text.replace(/\s+/g," ").trim();
-    if(!quote || quote.length>72 || /[<>{}\u0000-\u001f\u202a-\u202e\u2066-\u2069]|https?:|seducer|seductor/i.test(quote)) return false;
+    if(!quote || quote.length>360 || /[<>{}\u0000-\u001f\u202a-\u202e\u2066-\u2069]|https?:|seducer|seductor/i.test(quote)) return false;
+    // Keep the full reply for topic matching. Show only a short excerpt on the table.
+    var answer=quote, key=route(answer);
+    if(answer.length>72){
+      var parts=answer.split(/[.!?;]+\s+|,\s+|\s+(?:but|pero)\s+/i);
+      var detail=parts.find(function(x){return x.length<=72 && route(x)===key && key!=="story";}) || answer;
+      quote=detail.length<=72?detail:detail.slice(0,71).replace(/\s+\S*$/,"")+"…";
+    }
     var list=p.clues||[];
-    if(list.some(function(c){return c.turn===turn || c.quote.toLowerCase()===quote.toLowerCase();})) return false;
+    if(list.some(function(c){return c.turn===turn || (c.answer||c.quote).toLowerCase()===answer.toLowerCase();})) return false;
     if(list.length>=3) list.splice(list.findIndex(function(c){return c.branch===undefined;}),1);
-    list.push({turn:turn,quote:quote,key:route(quote),due:turn+3});
+    list.push({turn:turn,quote:quote,answer:answer,key:key,due:turn+3});
     p.clues=list;
     return true;
   }

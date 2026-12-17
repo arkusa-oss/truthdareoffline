@@ -24,7 +24,7 @@ var PhoneAnswer=(function(){
       var el=document.createElement(tag);el.textContent=text;root.appendChild(el);return el;
     }
     function button(label,fn){var b=make("button",label);b.onclick=fn;return b;}
-    make("h1",turn.dare?t("Your dare","Tu reto"):t("Your truth","Tu verdad"));
+    make("h1",t("Your truth","Tu verdad"));
     make("p",turn.question);
     if(turn.choices){
       turn.choices.concat(t("Pass","Pasar")).forEach(function(label,index){
@@ -36,8 +36,7 @@ var PhoneAnswer=(function(){
     unmount=LyraHold.mount(widget,es,function(text){
       cancel();
       send("quick",{turn:turn.id,text:text});
-    },turn.dare);
-    if(turn.dare)return;
+    });
     var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
     var hint=make("small",SR?t("Mic off until you tap Speak. Hold your phone close. Your browser may process audio online.",
       "Micrófono apagado hasta tocar Hablar. Acerca el móvil. El navegador puede procesar el audio en línea."):

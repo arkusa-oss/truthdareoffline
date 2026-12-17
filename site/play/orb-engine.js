@@ -692,6 +692,14 @@ function showFeedbackPanel(prompt) {
     return;
   }
   renderResponseOptions(prompt);
+  if(prompt.minigame==="trivia"){
+    var wrap=getFeedbackPanelButtonsWrap();
+    var reveal=createFeedbackButton(GAME_LANG==="es"?"Revelar respuesta":"Reveal answer","answered",function(){
+      reveal.textContent=GAME_LANG==="es"?"Urano":"Uranus";
+      reveal.disabled=true;
+    });
+    wrap.prepend(reveal);
+  }
 }
 
 function hideFeedbackPanel() {
@@ -3201,6 +3209,7 @@ function startUndressChoice(response) {
 
 function recordFeedback(response) {
   if (gameState.checkingIn) return;
+  var quickAnswer = typeof OrbSecrets !== "undefined" && OrbSecrets.quickAnswered && OrbSecrets.quickAnswered();
   if (typeof OrbSecrets !== "undefined") OrbSecrets.closeAnswer(response);
   if (gameState.lastPrompt && gameState.lastPrompt._secretFinal) {
     hideFeedbackPanel();
@@ -3296,7 +3305,7 @@ function recordFeedback(response) {
     return; // Don't finalize yet — the verdict buttons will
   }
   if ((response === "done" || response === "answered") &&
-      (shouldTriggerVoting() || isRatingPrompt(gameState.lastPrompt))) {
+      ((!quickAnswer && shouldTriggerVoting()) || isRatingPrompt(gameState.lastPrompt))) {
     startVoting();
     return; // Don't finalize yet — voting will call finalizePromptAfterFeedback
   }
@@ -3333,7 +3342,7 @@ var MINIGAME_PROMPTS = [
   { id: "MINI_03", chapter: "playful", role: "build", type: "group", promptType: "dare",
     intensity: 2.5, text: "Everyone vote: who in this room is the worst liar? Point at them on the count of three!", target: "group", minigame: "point" },
   { id: "MINI_04", chapter: "playful", role: "build", type: "group", promptType: "dare",
-    intensity: 2.5, text: "Trivia challenge: {player} picks a category. Everyone else has 10 seconds to answer. Worst answer takes a sip.", target: "group", minigame: "trivia" },
+    intensity: 2.5, text: "Trivia! Which planet spins on its side? Everyone gets one guess. Reveal the answer together.", target: "group", minigame: "trivia" },
   { id: "MINI_05", chapter: "playful", role: "interaction", type: "group", promptType: "dare",
     intensity: 2, text: "Rock paper scissors tournament! Everyone plays the person to their left. Loser picks a partner and dances the rest of this song together.", target: "group", minigame: "rps" },
   { id: "MINI_06", chapter: "personal", role: "interaction", type: "group", promptType: "dare",
