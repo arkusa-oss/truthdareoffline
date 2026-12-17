@@ -57,8 +57,12 @@ q('#storyOverlay .story-footer .rules-enter-btn').click();
 check('setup opens after the checklist', vis('setupOverlay'));
 
 // ── 2. Players, Start → arrival ritual (check-in, then dress check per guest) ──
-function add(n, g) { d.getElementById('playerNameInput').value = n; d.getElementById('playerGenderInput').value = g; d.getElementById('addPlayerBtn').click(); }
+function add(n, g) { d.getElementById('playerNameInput').value = n; q('.gender-choices button[value="' + g + '"]').click(); d.getElementById('addPlayerBtn').click(); }
+q('.gender-choices button[value="other"]').click();
+check('Other selectable', q('#playerGenderInput').value === 'other');
 add('Hans', 'male'); add('Grecia', 'female'); add('Nella', 'female');
+check('gender choices saved per player', ctx.__gs.players.map(function(p){return p.gender;}).join(',') === 'male,female,female');
+check('visible selection resets for next guest', q('.gender-choices [aria-pressed="true"]').value === 'male');
 d.getElementById('startGameBtn').click();
 check('arrival overlay shown before the opening toast', vis('arrivalOverlay') && d.getElementById('toastOverlay').classList.contains('is-hidden'));
 check('check-in blurb present, mechanics not revealed', /adult, flirty/.test(q('#arrivalOverlay').textContent) && !/wardrobe|stockings thread|lingerie/.test(q('#arrivalOverlay').textContent));

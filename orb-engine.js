@@ -489,7 +489,10 @@ function getNextPlayerId() {
 
 function clearSetupInputs() {
   if (playerNameInputEl) playerNameInputEl.value = "";
-  if (playerGenderInputEl) playerGenderInputEl.value = "male";
+  if (playerGenderInputEl) {
+    playerGenderInputEl.value = "male";
+    if (playerGenderInputEl.hidden) playerGenderInputEl.dispatchEvent(new Event("change"));
+  }
   if (playerPartnerInputEl) playerPartnerInputEl.value = "";
   var objectInput = document.getElementById("playerObjectInput");
   if (objectInput) objectInput.value = "";

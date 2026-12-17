@@ -2805,3 +2805,13 @@ body { overflow-y: auto; }
 .tag-chip.is-private { border-style: dashed; opacity: 0.85; }
 .arrival-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 .arrival-privacy { font-size: 0.8rem; opacity: 0.6; margin-top: 10px; }
+
+.gender-choices { display:flex; flex-wrap:wrap; gap:4px; }
+.gender-choices button {
+  flex:1 0 auto; padding:6px 8px; min-height:44px; cursor:pointer;
+  border:1px solid #ffffff40; background:#ffffff0d; color:white;
+  border-radius:12px; font:inherit;
+}
+.gender-choices button[aria-pressed="true"] {
+  background:#d5c2ff; border-color:white; color:#211538; font-weight:700;
+}

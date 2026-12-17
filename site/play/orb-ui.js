@@ -645,3 +645,35 @@ buildOrbNameWheel();
   window.addEventListener('resize', measureControls);
   measureControls();
 })();
+
+// Keep the native select as the source for setup, including translated labels.
+(function () {
+  var select = document.getElementById("playerGenderInput");
+  if (!select) return;
+  var group = document.createElement("div");
+  group.className = "gender-choices";
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-labelledby", "genderTitle");
+  function sync() {
+    Array.from(group.children).forEach(function(button) {
+      button.setAttribute("aria-pressed", String(button.value === select.value));
+    });
+  }
+  Array.from(select.options).forEach(function(option) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.value = option.value;
+    button.textContent = option.textContent;
+    button.setAttribute("data-i18n", option.getAttribute("data-i18n"));
+    button.setAttribute("data-i18n-en", option.getAttribute("data-i18n-en") || option.textContent);
+    button.onclick = function() {
+      select.value = option.value;
+      select.dispatchEvent(new Event("change", { bubbles:true }));
+    };
+    group.appendChild(button);
+  });
+  select.addEventListener("change", sync);
+  select.after(group);
+  select.hidden = true;
+  sync();
+})();
