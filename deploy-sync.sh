@@ -25,6 +25,7 @@ GAME_FILES=(
   night-channel.js
   orb-secrets.js
   secret.html
+  answer-phone.js
   secret.js
   orb-story.js
   orb-analytics.js

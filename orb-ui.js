@@ -181,6 +181,7 @@ if (introContinueBtn) {
 
 var hostRole = document.getElementById("hostRole");
 if (hostRole) hostRole.onchange = function() {
+  updateModeIndicator();
   document.getElementById("hostSettings").open = false;
 };
 

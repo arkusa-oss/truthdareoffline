@@ -46,10 +46,16 @@
     el("small",t("All optional. Your vote guides the table. Your answer shapes your mission.","Todo es opcional. Tu voto guía al grupo. Tu respuesta cambia tu misión."));
   }
   function draw(){
+    if(window.PhoneAnswer) PhoneAnswer.render(state && online && !hidden ? state.answer : null,es,send);
     box.replaceChildren();
     if(!state || !online) return;
     link.textContent=state.name+" · "+t("Connected","En línea");
     if(hidden){button(t("Open my letter","Abrir mi carta"),function(){hidden=false;draw();});return;}
+    if(state.voiceOnly){
+      if(!state.answer) el("p",state.mission);
+      button(t("Hide","Ocultar"),function(){hidden=true;draw();});
+      return;
+    }
     el("h1",state.question?t("A word in private","Entre nosotros"):t("Your secret mission","Tu misión secreta"));
     el("p",state.mission || state.text);
     if(state.question) reportForm();
@@ -104,8 +110,12 @@
   },function(m){
     if(m.end){channel.close();try{sessionStorage.removeItem("invite");}catch(e){}
       state=null;draw();link.textContent=t("The night has ended.","La noche ha terminado.");note.textContent="";return;}
+    if(m.shared && state && state.answer && state.answer.id===m.shared){
+      state.answer=null;draw();note.textContent=t("Shared. Finish on the main screen.","Compartido. Termina en la pantalla principal.");return;
+    }
     if(m.notice){note.textContent=hidden?"":m.notice;return;}
     if(!m.role) return;
+    if(m.answer && (!state || !state.answer || state.answer.id!==m.answer.id)) window.scrollTo(0,0);
     state=m;es=m.es;document.documentElement.lang=es?"es":"en";note.textContent="";draw();
   });
 })();

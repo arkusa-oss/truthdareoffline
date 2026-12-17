@@ -66,7 +66,7 @@ var OrbSecrets = (function(){
   }
   function pause(){
     if(check) return true;
-    if(!active || ending || gameState.turnCount-lastCheck<3 ||
+    if(!active || mode==="off" || ending || gameState.turnCount-lastCheck<3 ||
        gameState.followThroughQueue || gameState.postChainBridge || getActiveChainIds().length ||
        (pending && pending.type==="final") || !peers.some(function(p){return p.online;}) ||
        document.querySelector(".toast-overlay:not(.is-hidden),.rules-overlay:not(.is-hidden)")) return false;
@@ -114,7 +114,7 @@ var OrbSecrets = (function(){
     speakCue(title);
     return true;
   }
-  function speakCue(title){
+  function speakCue(title,isReply){
     try {
       if(!window.speechSynthesis || typeof LyraVoice==="undefined" || !LyraVoice.isEnabled()) return;
       var voice=window.speechSynthesis.getVoices().find(function(v){
@@ -123,6 +123,11 @@ var OrbSecrets = (function(){
       if(!voice) return;
       var cue=new SpeechSynthesisUtterance(title);
       cue.voice=voice;cue.lang=voice.lang;
+      if(isReply){
+        if(speaking) window.speechSynthesis.cancel();
+        speaking=cue;
+        cue.onend=cue.onerror=function(){if(speaking===cue)speaking=null;};
+      }
       window.speechSynthesis.speak(cue);
     } catch(e) { /* The visual invitation is always available. */ }
   }
@@ -133,11 +138,54 @@ var OrbSecrets = (function(){
     speakCue(title);
     return true;
   }
+  // Only the table issues turn invitations. The paired channel determines identity.
+  var invitation=null, speaking=null;
+  function closeAnswer(){
+    var old=invitation;invitation=null;
+    if(old && old.peer.online) send(old.peer);
+    if(speaking && window.speechSynthesis) window.speechSynthesis.cancel();
+    speaking=null;
+    var chip=document.getElementById("voiceReaction");
+    if(chip){chip.hidden=true;chip.textContent="";chip.onclick=null;}
+  }
+  function listen(prompt,actor,question){
+    closeAnswer();
+    if(!active || ending || check || prompt.promptType!=="truth" || prompt.type==="group") return;
+    var p=peers.find(function(x){return x.player.name===actor && x.channel;});
+    if(!p) return;
+    invitation={peer:p,prompt:prompt,id:gameState.turnCount,question:question.slice(0,320),shared:false};
+    send(p);
+    var chip=document.getElementById("voiceReaction");
+    if(chip && p.online){
+      chip.hidden=false;
+      chip.textContent=t("🎙 Answer on your phone · Finish here","🎙 Responde en tu móvil · Termina aquí");
+      chip.onclick=function(){send(p);};
+    }
+  }
+  function share(p,m){
+    var a=invitation;
+    if(!a || a.shared || a.peer!==p || m.turn!==a.id || a.id!==gameState.turnCount ||
+       gameState.lastPrompt!==a.prompt || !gameState.awaitingResolution ||
+       gameState.currentPlayer!==p.player.name || typeof m.line!=="string" ||
+       !m.line.trim() || m.line.length>220 || /[<>]|https?:|seducer|seductor/i.test(m.line)) return;
+    a.shared=true;
+    var text=p.player.name+", "+m.line.trim();
+    var chip=document.getElementById("voiceReaction");
+    if(chip){
+      chip.hidden=false;chip.textContent="✦ "+text;
+      chip.onclick=function(){speakCue(text,true);};
+    }
+    speakCue(text,true);
+    p.channel.send({shared:a.id});
+  }
   function send(p){
     if(!p.online) return;
     var m={round:round,name:p.player.name,es:GAME_LANG==="es",role:"note",title:t("Our little secret","Nuestro secreto"),text:p.line};
+    if(invitation && !invitation.shared && invitation.peer===p)
+      m.answer={id:invitation.id,question:invitation.question};
     m.mission=p.line;
     m.completed=p.completed||0;
+    m.voiceOnly=mode==="off";
     if(check && p.task){
       m.check=checkId;
       m.type=check.type;
@@ -168,6 +216,7 @@ var OrbSecrets = (function(){
   function reply(p,en,es){p.channel.send({notice:t(en,es)});}
   function receive(p,m){
     if(!active || !p.online || m.round!==round || ending) return;
+    if(m.action==="spoken") return share(p,m);
     if(m.action==="report") return report(p,m);
     if(leader!==p) return;
     if(m.action==="decline"){p.declined=true;p.accepted=false;draw();return;}
@@ -191,6 +240,7 @@ var OrbSecrets = (function(){
     reply(p,"Queued for the next free turn.","En espera del próximo turno libre.");
   }
   function reset(){
+    closeAnswer();
     clearCheck();lastCheck=0;checkId=0;crowd=null;tablePreference=null;
     active=false;ending=false;leader=null;pending=null;round++;
     peers.forEach(function(p){if(p.channel){p.channel.send({end:true});p.channel.close();}});
@@ -199,12 +249,14 @@ var OrbSecrets = (function(){
   }
   function enabled(){
     var field=document.getElementById("hostRole");
-    return gameState.players.length>=3 && (!field || field.value!=="off");
+    var option=document.getElementById("answerPair");
+    return (gameState.players.length>=3 && (!field || field.value!=="off")) || !!(option && option.checked);
   }
   function start(card,done,dress){
     var field=document.getElementById("hostRole");
     mode=field && field.value || "random";
-    if(gameState.players.length<3 || mode==="off") return done();
+    if(!enabled()) return done();
+    if(gameState.players.length<3) mode="off";
     var index=0,session=round;
     function next(){
       if(index===gameState.players.length){
@@ -229,8 +281,9 @@ var OrbSecrets = (function(){
         card.replaceChildren();
         var p={player:player,index:index-1,line:message(index-1),online:false};
         peers.push(p);
+        if(mode==="off") p.line=t("When it’s your truth, open this phone to answer Lyra.","Cuando te toque una verdad, responde desde este móvil.");
         el("p",p.line,"arrival-question");
-        var status=el("p",t("Scan privately with your phone. Keep the tab open. Only paired guests can direct.","Escanea en privado con tu móvil. Mantén la pestaña abierta. Solo invitados conectados pueden dirigir."),"arrival-privacy");
+        var status=el("p",t("Scan privately. Keep the tab open to answer Lyra on your turn.","Escanea en privado. Mantén la pestaña abierta para responder en tu turno."),"arrival-privacy");
         var qr=el("div","","night-qr");
         var advance=el("button",t("Continue without phone","Continuar sin móvil"),"rules-enter-btn");
         var passed=false;
@@ -302,6 +355,6 @@ var OrbSecrets = (function(){
     card.append(title,line,again);overlay.classList.remove("is-hidden");
     gameState.awaitingResolution=true;
   }
-  return {opening:opening,paired:function(){return peers.some(function(p){return p.online;});},tablePreference:function(){return tablePreference;},pause:pause,enabled:enabled,start:start,reset:reset,take:take,special:special,finish:finish,
+  return {listen:listen,closeAnswer:closeAnswer,opening:opening,paired:function(){return mode!=="off" && peers.some(function(p){return p.online;});},tablePreference:function(){return tablePreference;},pause:pause,enabled:enabled,start:start,reset:reset,take:take,special:special,finish:finish,
     stage:function(){if(leader)send(leader);},started:function(){return active;}};
 })();

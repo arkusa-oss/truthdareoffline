@@ -821,8 +821,8 @@ var OrbStory = (function() {
       }
       if (typeof OrbSecrets !== "undefined" && OrbSecrets.enabled()) {
         card.appendChild(el("p", "arrival-privacy", GAME_LANG === "es" ?
-          "Preparen sus móviles. Conectar es opcional. El móvil elegido recibirá los nombres de los invitados." :
-          "Have your phones ready. Pairing is optional. The chosen phone receives guest names."));
+          "Conectar es opcional. Responde por voz en tu móvil. Solo quien dirige recibe la lista completa." :
+          "Pairing is optional. Answer by voice on your phone. Only the director receives the full guest list."));
       }
       var grid = el("div", "arrival-guests");
       var inSet = Object.create(null);

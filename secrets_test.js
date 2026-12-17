@@ -81,8 +81,14 @@ let phones=[];
 for(let i=0;i<3;i++){
  last=null;click(w,'Open privately');q('[data-tag=rather_not_say]').click();q('[data-dress-done]').click();
  await wait(()=>last);assert(q('.night-qr svg'));
- var phone=new JSDOM(fs.readFileSync("secret.html","utf8"),{url:last,runScripts:"outside-only",pretendToBeVisual:true}).window;
- prepare(phone);load(phone,'secret.js');phones.push(phone);
+ let phone=new JSDOM(fs.readFileSync("secret.html","utf8"),{url:last,runScripts:"outside-only",pretendToBeVisual:true}).window;
+ prepare(phone);phone.scrollTo=()=>{};
+ phone.SpeechRecognition=class {
+   start(){phone.capturing=this;}
+   stop(){this.onend();}
+   abort(){phone.capturing=null;}
+ };
+ load(phone,'answer-phone.js');load(phone,'secret.js');phones.push(phone);
  await wait(()=>q('.night-qr').hidden);
  click(w,'Seal my letter');
 }
@@ -108,6 +114,34 @@ await wait(()=>boss.document.body.textContent.includes("Queued"));
 ctx.nextTurn();
 assert.equal(ctx.__gs.currentPlayer,'Betty');assert.equal(ctx.__gs.lastPrompt.promptType,'truth');
 console.log('manual truth OK')
+const betty=phones[1];
+await wait(()=>betty.document.querySelector('#answer textarea'));
+assert(phones[0].document.querySelector('#answer').hidden && phones[2].document.querySelector('#answer').hidden);
+if(!live){
+  const fraud=[...sockets.values()][0];
+  for(let n=0;n<12;n++) fraud.onmessage({data:JSON.stringify({round:n,action:"spoken",turn:1,line:"spoof"})});
+  assert(!q('#voiceReaction').textContent.includes('spoof'));
+}
+click(betty,'🎙 Speak');
+betty.capturing.onresult({results:[[{transcript:'I love dancing'}]]});
+betty.capturing.onend();
+assert.equal(betty.document.querySelector('textarea').value,'I love dancing');
+click(betty,'Discard');assert.equal(betty.document.querySelector('textarea').value,'');
+click(betty,'🎙 Speak');
+betty.capturing.onresult({results:[[{transcript:'I love dancing'}]]});
+betty.capturing.onend();
+click(betty,'Simple reply · on this phone');
+assert(!q('#voiceReaction').textContent.includes("music"));
+var spoken=[];
+w.speechSynthesis={getVoices:()=>[{lang:'en-US',localService:true}],speak:u=>spoken.push(u.text),cancel:()=>{}};
+w.SpeechSynthesisUtterance=class{constructor(text){this.text=text;}};
+click(betty,'Share Lyra’s reply aloud');
+await wait(()=>q('#voiceReaction').textContent.includes('Betty, Does the music'));
+await wait(()=>betty.document.querySelector('#answer').hidden);
+assert.equal(spoken.length,1);
+assert(!JSON.stringify(ctx.OrbAI.buildContext('Betty',null)).includes('I love dancing'));
+console.log('active phone only, reviewed speech, discard, private preview and table voice OK');
+boss.document.querySelector('select').value='2';
 click(boss,'Dare');await wait(()=>boss.document.body.textContent.includes('Queued'));
 ctx.__gs.followThroughQueue={actor:'Alice'};assert.equal(ctx.OrbSecrets.take(),null);ctx.__gs.followThroughQueue=null;
 ctx.__gs.awaitingResolution=false;ctx.nextTurn();assert.equal(ctx.__gs.lastPrompt.promptType,'dare');

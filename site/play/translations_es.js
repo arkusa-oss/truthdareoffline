@@ -3042,6 +3042,7 @@ var TRANSLATIONS_ES = {
   // Tag the matching element with data-i18n="key". Empty for now; the
   // intro/rules pages will be translated into this table later.
   static: {
+    "exp.pair": "Conectar móviles para responder por voz, incluso sin seductor",
     "exp.cloud": "IA en la nube activada. Puedes cambiarla en ajustes del anfitrión.",
     "exp.mark": "Experimento 001 · La condición humana",
     "exp.title": "¿Te atreves a descubrirlo?",

@@ -437,6 +437,8 @@ function updateModeIndicator() {
   var modeValueEl = document.getElementById("setupModeValue");
   var count = gameState.players.length;
   var role = document.getElementById("hostRole");
+  var pairLabel = document.getElementById("answerPairSetting");
+  if (pairLabel) pairLabel.style.display = count >= 3 && role && role.value !== "off" ? "none" : "";
   if (role) {
     document.getElementById("roleField").hidden = count < 3;
     var previous = role.value;
@@ -2914,6 +2916,8 @@ function resolvePromptFlow(prompt, player, target) {
     revealPromptText();
     // Store in history for back/forward navigation
     var displayText = injectPromptText(prompt, player, target);
+    if (typeof OrbSecrets !== "undefined" && gameState.lastPrompt === prompt && gameState.awaitingResolution)
+      OrbSecrets.listen(prompt,player,displayText);
     gameState.promptHistory.push({
       observer: !!prompt._observer,
       text: displayText,
@@ -3195,6 +3199,7 @@ function startUndressChoice(response) {
 }
 
 function recordFeedback(response) {
+  if (typeof OrbSecrets !== "undefined") OrbSecrets.closeAnswer();
   if (gameState.lastPrompt && gameState.lastPrompt._secretFinal) {
     hideFeedbackPanel();
     gameState.lastPrompt = null;
@@ -3816,7 +3821,10 @@ function nextTurn() {
     return;
   }
 
-  if (typeof OrbSecrets !== "undefined" && OrbSecrets.pause()) return;
+  if (typeof OrbSecrets !== "undefined") {
+    OrbSecrets.closeAnswer();
+    if (OrbSecrets.pause()) return;
+  }
   hideFeedbackPanel();
   if (promptTextEl) { promptTextEl.textContent = ""; promptTextEl.style.opacity = "0"; promptTextEl.style.animation = "none"; }
   if (metaTextEl) metaTextEl.textContent = "";
