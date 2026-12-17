@@ -3816,6 +3816,7 @@ function nextTurn() {
     return;
   }
 
+  if (typeof OrbSecrets !== "undefined" && OrbSecrets.pause()) return;
   hideFeedbackPanel();
   if (promptTextEl) { promptTextEl.textContent = ""; promptTextEl.style.opacity = "0"; promptTextEl.style.animation = "none"; }
   if (metaTextEl) metaTextEl.textContent = "";

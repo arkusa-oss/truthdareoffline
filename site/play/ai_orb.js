@@ -135,6 +135,7 @@
       mode: gameState.gameMode, chapter: chapter, role: getCurrentRole(), turn: gameState.turnCount,
       momentum: gameState.momentum, recentRefusals: gameState.recentRefusals,
       actor: actor, requestedType: requestedType || null,
+      tablePrefers: window.OrbSecrets && OrbSecrets.tablePreference ? OrbSecrets.tablePreference() : null,
       players: players, chemistry: chem, story: story, limits: limits, recent: recent, lastTypes: lastTypes
     };
   }

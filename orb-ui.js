@@ -232,7 +232,9 @@ if (startGameBtn) {
         try { window.OrbAI.prefetch(); } catch (e) {}
       }
       // Show opening toast
-      showToast(TOAST_OPENING.title, TOAST_OPENING.message, null, "toast.opening");
+      if (typeof OrbSecrets !== "undefined" && OrbSecrets.paired()) {
+        OrbSecrets.opening();
+      } else showToast(TOAST_OPENING.title, TOAST_OPENING.message, null, "toast.opening");
     }
     // Theme arrival ritual (guest check-in, Lyra's dress question) runs first when the world has one
     if (typeof OrbStory !== "undefined" && OrbStory.runArrival) {

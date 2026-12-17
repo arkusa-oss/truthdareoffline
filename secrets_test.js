@@ -115,6 +115,35 @@ click(boss,'Plot twist');await wait(()=>boss.document.body.textContent.includes(
 click(boss,'Plot twist');await wait(()=>boss.document.body.textContent.includes('Queued'));
 click(boss,'Lyra decides · clear choice');await wait(()=>boss.document.querySelector('#notice').textContent==='Lyra decides.');
 assert.equal(ctx.OrbSecrets.take(),null);console.log('dare, priority and cancel OK');
+// Trigger a free turn after three completed turns. No participant has to answer.
+ctx.__gs.turnCount=3;
+ctx.__gs.awaitingResolution=false;
+ctx.__gs.followThroughQueue={actor:"Alice"};
+assert.equal(ctx.OrbSecrets.pause(),false);
+ctx.__gs.followThroughQueue=null;
+ctx.nextTurn();
+assert(q("#phoneBreak"));
+assert.equal(ctx.__gs.turnCount,3);
+await wait(()=>phones.every(p=>p.document.querySelectorAll("fieldset").length===3));
+let initial=phones.map(p=>p.document.querySelector("#letter p").textContent);
+for(let i=0;i<3;i++){
+  const p=phones[i], fields=p.document.querySelectorAll("fieldset");
+  fields[0].querySelector("button").click();
+  fields[1].querySelectorAll("button")[i===2?0:1].click();
+  fields[2].querySelectorAll("button")[0].click();
+  click(p,"Send & open my mission");
+}
+await wait(()=>phones.every(p=>!p.document.querySelector("fieldset")));
+assert(phones.every((p,i)=>p.document.querySelector("#letter p").textContent!==initial[i]));
+assert(phones.every(p=>p.document.body.textContent.includes("Missions completed · 1")));
+assert(!q("#phoneBreak").textContent.includes("Betty"));
+assert(phones[0].document.body.textContent.includes("purely for research"));
+q("#phoneBreak button").click();
+assert.equal(ctx.__gs.turnCount,4);
+assert.equal(ctx.__gs.lastPrompt.promptType,"truth");
+assert.equal(ctx.OrbSecrets.tablePreference(),"truth");
+assert.equal(ctx.OrbAI.buildContext("Betty",null).tablePrefers,"truth");
+console.log("simultaneous letters, personalized missions, group vote and context OK");
 ctx.__gs.chapterIndex=6;ctx.OrbSecrets.stage();
 await wait(()=>boss.document.body.textContent.includes('The Last Experiment'));
 click(boss,'The Last Experiment');await wait(()=>boss.document.body.textContent.includes('Queued'));

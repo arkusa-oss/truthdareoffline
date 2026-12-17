@@ -17,9 +17,132 @@ var OrbSecrets = (function(){
       t("Give someone an unexpected compliment. Notice who smiles first.","Haz un cumplido inesperado. Observa quién sonríe primero.")];
     return lines[i%lines.length];
   }
+  // Only short, enumerated answers cross the relay. The table owns the clock.
+  var check=null, checkId=0, lastCheck=0, crowd=null, tablePreference=null;
+  function assignment(i){
+    var questions=[
+      [t("What gets your attention?","¿Qué llama tu atención?"),
+       t("A clever line","Una frase ingeniosa"),t("A glance","Una mirada"),
+       t("Work the phrase ‘purely for research’ into your next answer. Keep a straight face.","Incluye «solo por investigar» en tu próxima respuesta sin reírte."),
+       t("Predict who will look at whom when Lyra says the next name. Check your hunch.","Adivina quién mirará a quién cuando Lyra diga el próximo nombre. Compruébalo.")],
+      [t("Which game suits you?","¿Qué juego prefieres?"),
+       t("Make them laugh","Hacer reír"),t("Keep them guessing","Crear misterio"),
+       t("Give a perfectly serious award for the most ridiculous thing said tonight.","Entrega con toda seriedad un premio a la frase más absurda de esta noche."),
+       t("Mention a surprising fact about yourself. Leave out the ending until someone asks.","Cuenta algo sorprendente sobre ti. Guarda el final hasta que te pregunten.")],
+      [t("What makes a story irresistible?","¿Qué hace irresistible una historia?"),
+       t("An unexpected detail","Un detalle inesperado"),t("A plot twist","Un giro inesperado"),
+       t("Remember one tiny detail from a guest’s story. Bring it back in a toast.","Recuerda un detalle de la historia de alguien. Úsalo en un brindis."),
+       t("Start a story that sounds like a confession. End it with a harmless punchline.","Empieza una historia como si fuera una confesión. Termina con un chiste inocente.")],
+      [t("How would you win someone over?","¿Cómo conquistarías a alguien?"),
+       t("With sincerity","Con sinceridad"),t("With mischief","Con picardía"),
+       t("Notice something kind a guest does. Thank them before Lyra calls you again.","Fíjate en un gesto amable. Agradécelo antes de que Lyra vuelva a llamarte."),
+       t("Give a playful compliment using a word nobody expects. See who repeats it.","Haz un cumplido con una palabra inesperada. Observa quién la repite.")],
+      [t("What do you enjoy more?","¿Qué disfrutas más?"),
+       t("Leading","Llevar la iniciativa"),t("Observing","Observar"),
+       t("Invent a tiny victory gesture. See if someone copies it before the next phone call.","Inventa un gesto de victoria. Observa si alguien lo imita antes del próximo aviso."),
+       t("Count how many people smile before answering. Tell nobody your total.","Cuenta cuántas personas sonríen antes de responder. Guarda el resultado.")],
+      [t("Which intrigues you more?","¿Qué te intriga más?"),
+       t("A secret","Un secreto"),t("A challenge","Un desafío"),
+       t("Offer two clues about a hidden talent. Reveal it only if someone guesses.","Da dos pistas sobre un talento oculto. Revélalo solo si alguien lo adivina."),
+       t("Answer the next question without saying yes or no. Make it sound effortless.","Responde a la próxima pregunta sin decir sí ni no. Que parezca fácil.")]
+    ];
+    return questions[i%questions.length];
+  }
+  function report(p,m){
+    if(!check || m.check!==checkId || p.reported===checkId || !p.task) return;
+    if(!["more","switch","skip"].includes(m.vote) || ![0,1,2].includes(m.choice) ||
+       !["done","missed","skip"].includes(m.result)) return;
+    p.reported=checkId;
+    if(m.result==="done") p.completed=(p.completed||0)+1;
+    p.line=m.choice?p.task[2+m.choice]:message(p.index+checkId);
+    if(m.vote!=="skip") check[m.vote]++;
+    send(p);
+  }
+  function clearCheck(){
+    if(!check) return;
+    clearInterval(check.timer);
+    check.panel.remove();
+    check=null;
+  }
+  function pause(){
+    if(check) return true;
+    if(!active || ending || gameState.turnCount-lastCheck<3 ||
+       gameState.followThroughQueue || gameState.postChainBridge || getActiveChainIds().length ||
+       (pending && pending.type==="final") || !peers.some(function(p){return p.online;}) ||
+       document.querySelector(".toast-overlay:not(.is-hidden),.rules-overlay:not(.is-hidden)")) return false;
+    lastCheck=gameState.turnCount;
+    checkId++;
+    var panel=document.createElement("div");
+    panel.id="phoneBreak";panel.className="rules-overlay story-overlay";
+    panel.setAttribute("role","dialog");
+    panel.innerHTML='<div class="rules-card intro-card"><div class="experiment-mark">✦ LYRA ✦</div><h2 class="rules-title"></h2><p class="rules-intro"></p><button class="rules-enter-btn" type="button"></button></div>';
+    var title=t("Everyone, check your phones.","Todos, miren sus móviles.");
+    panel.querySelector("h2").textContent=title;
+    panel.querySelector("p").textContent=t("Tell me what you noticed. Read your new mission in silence. No phone? Guess who’s hiding a smile.","Dime qué notaste. Lee tu misión en silencio. ¿Sin móvil? Adivina quién oculta una sonrisa.");
+    var btn=panel.querySelector("button");
+    document.body.appendChild(panel);
+    var last=gameState.lastPrompt;
+    var current=check={panel:panel,more:0,switch:0,until:Date.now()+25000,
+      type:last && last.promptType==="truth"?"truth":"dare"};
+    peers.forEach(function(p){
+      p.task=assignment(p.index+checkId-1);
+      send(p);
+    });
+    function resume(){
+      if(check!==current) return;
+      crowd=null;tablePreference=null;
+      peers.forEach(function(p){
+        if(p.reported!==checkId) p.line=message(p.index+checkId);
+      });
+      if(current.more!==current.switch){
+        var type=current.more>current.switch?current.type:(current.type==="truth"?"dare":"truth");
+        crowd={type:type,expires:gameState.turnCount+3};
+        if(current.more+current.switch>=2) tablePreference=type;
+      }
+      if(window.OrbAI && OrbAI.clearPrefetch) OrbAI.clearPrefetch();
+      clearCheck();
+      peers.forEach(send);
+      nextTurn();
+    }
+    function tick(){
+      var seconds=Math.ceil((current.until-Date.now())/1000);
+      if(seconds<=0) return resume();
+      btn.textContent=t("Back to the table","Volver a la mesa")+" · "+seconds;
+    }
+    btn.onclick=resume;
+    current.timer=setInterval(tick,500);tick();
+    speakCue(title);
+    return true;
+  }
+  function speakCue(title){
+    try {
+      if(!window.speechSynthesis || typeof LyraVoice==="undefined" || !LyraVoice.isEnabled()) return;
+      var voice=window.speechSynthesis.getVoices().find(function(v){
+        return v.localService && v.lang.slice(0,2)===(GAME_LANG==="es"?"es":"en");
+      });
+      if(!voice) return;
+      var cue=new SpeechSynthesisUtterance(title);
+      cue.voice=voice;cue.lang=voice.lang;
+      window.speechSynthesis.speak(cue);
+    } catch(e) { /* The visual invitation is always available. */ }
+  }
+  function opening(){
+    var title=t("Everyone, check your phones.","Todos, miren sus móviles.");
+    showToast(title,t("Read your first mission in silence. I’ll call everyone back to their phones together.",
+      "Lean su primera misión en secreto. Les avisaré cuando toque volver a mirar."),null);
+    speakCue(title);
+    return true;
+  }
   function send(p){
     if(!p.online) return;
     var m={round:round,name:p.player.name,es:GAME_LANG==="es",role:"note",title:t("Our little secret","Nuestro secreto"),text:p.line};
+    m.mission=p.line;
+    m.completed=p.completed||0;
+    if(check && p.task){
+      m.check=checkId;
+      m.type=check.type;
+      if(p.reported!==checkId) m.question=p.task.slice(0,3);
+    }
     if(p===leader){
       m.role=p.accepted?"direct":"offer";
       m.title=t("You’re my Seducer","Eres mi Seductor");
@@ -44,7 +167,9 @@ var OrbSecrets = (function(){
   }
   function reply(p,en,es){p.channel.send({notice:t(en,es)});}
   function receive(p,m){
-    if(!active || !p.online || leader!==p || m.round!==round || ending) return;
+    if(!active || !p.online || m.round!==round || ending) return;
+    if(m.action==="report") return report(p,m);
+    if(leader!==p) return;
     if(m.action==="decline"){p.declined=true;p.accepted=false;draw();return;}
     if(!p.accepted){
       if(m.action==="accept"){p.accepted=true;assign(p);send(p);}
@@ -66,6 +191,7 @@ var OrbSecrets = (function(){
     reply(p,"Queued for the next free turn.","En espera del próximo turno libre.");
   }
   function reset(){
+    clearCheck();lastCheck=0;checkId=0;crowd=null;tablePreference=null;
     active=false;ending=false;leader=null;pending=null;round++;
     peers.forEach(function(p){if(p.channel){p.channel.send({end:true});p.channel.close();}});
     peers=[];
@@ -101,7 +227,7 @@ var OrbSecrets = (function(){
       };
       async function letter(){
         card.replaceChildren();
-        var p={player:player,line:message(index-1),online:false};
+        var p={player:player,index:index-1,line:message(index-1),online:false};
         peers.push(p);
         el("p",p.line,"arrival-question");
         var status=el("p",t("Scan privately with your phone. Keep the tab open. Only paired guests can direct.","Escanea en privado con tu móvil. Mantén la pestaña abierta. Solo invitados conectados pueden dirigir."),"arrival-privacy");
@@ -135,7 +261,11 @@ var OrbSecrets = (function(){
   }
 
   function take(){
-    if(!pending || gameState.followThroughQueue || gameState.postChainBridge || getActiveChainIds().length) return null;
+    if(gameState.followThroughQueue || gameState.postChainBridge || getActiveChainIds().length) return null;
+    if(!pending){
+      var choice=crowd;crowd=null;
+      return choice && gameState.turnCount<=choice.expires ? choice : null;
+    }
     var cmd=pending;pending=null;
     if(cmd.actor && cmd.actor.name===gameState.lastActor && gameState.consecutiveActorCount>=2){
       reply(leader,"Rotation takes priority.","La rotación tiene prioridad.");return null;
@@ -172,6 +302,6 @@ var OrbSecrets = (function(){
     card.append(title,line,again);overlay.classList.remove("is-hidden");
     gameState.awaitingResolution=true;
   }
-  return {enabled:enabled,start:start,reset:reset,take:take,special:special,finish:finish,
+  return {opening:opening,paired:function(){return peers.some(function(p){return p.online;});},tablePreference:function(){return tablePreference;},pause:pause,enabled:enabled,start:start,reset:reset,take:take,special:special,finish:finish,
     stage:function(){if(leader)send(leader);},started:function(){return active;}};
 })();

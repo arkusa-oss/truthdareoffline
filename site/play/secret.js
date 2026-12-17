@@ -14,16 +14,65 @@
     if(channel.send(Object.assign({action:action,round:state.round},extra))) note.textContent=t("Sent…","Enviado…");
   }
   function button(label,fn){el("button",label).onclick=fn;}
+  function answers(label,options){
+    var group=el("fieldset","");
+    var legend=document.createElement("legend");
+    legend.textContent=label;group.appendChild(legend);
+    var selected=0;
+    options.forEach(function(text,index){
+      var b=document.createElement("button");
+      b.textContent=text;
+      b.setAttribute("aria-pressed","false");
+      b.onclick=function(){
+        selected=selected===index+1 ? 0 : index+1;
+        Array.from(group.querySelectorAll("button")).forEach(function(n,i){
+          n.setAttribute("aria-pressed",String(selected===i+1));
+        });
+      };
+      group.appendChild(b);
+    });
+    return function(){return selected;};
+  }
+  function reportForm(){
+    var result=answers(t("Your last mission?","¿Tu última misión?"),[t("Done","Hecha"),t("Not yet","Aún no")]);
+    var vote=answers(t("After that last turn…","Después del último turno…"),[
+      state.type==="truth"?t("More truths","Más verdades"):t("More dares","Más retos"),
+      state.type==="truth"?t("Try a dare","Un reto"):t("Try a truth","Una verdad")]);
+    var choice=answers(state.question[0],state.question.slice(1));
+    button(t("Send & open my mission","Enviar y abrir mi misión"),function(){
+      send("report",{check:state.check,result:["skip","done","missed"][result()],
+        vote:["skip","more","switch"][vote()],choice:choice()});
+    });
+    el("small",t("All optional. Your vote guides the table. Your answer shapes your mission.","Todo es opcional. Tu voto guía al grupo. Tu respuesta cambia tu misión."));
+  }
   function draw(){
     box.replaceChildren();
     if(!state || !online) return;
     link.textContent=state.name+" · "+t("Connected","En línea");
     if(hidden){button(t("Open my letter","Abrir mi carta"),function(){hidden=false;draw();});return;}
-    el("h1",state.title);
-    el("p",state.text);
+    el("h1",state.question?t("A word in private","Entre nosotros"):t("Your secret mission","Tu misión secreta"));
+    el("p",state.mission || state.text);
+    if(state.question) reportForm();
+    else {
+      el("small",t("Missions completed · ","Misiones completadas · ")+(state.completed||0));
+      el("small",t("Check your phone when Lyra calls everyone.","Mira tu móvil cuando Lyra llame a todos."));
+    }
     if(state.role==="offer"){
+      el("h2",state.title);el("p",state.text);
       button(t("I accept","Acepto"),function(){send("accept");});
       button(t("Choose someone else","Elige a otra persona"),function(){send("decline");});
+    }
+    if(state.role!=="offer"){
+      var actions=document.createElement("details");
+      var label=document.createElement("summary");
+      label.textContent=t("My next move","Mi próxima jugada");
+      actions.appendChild(label);box.appendChild(actions);
+      if(state.role==="note"){
+        var tip=document.createElement("p");
+        tip.textContent=t("If you need cover, try this instead. Make a prediction about the next turn. Tell the table only if you’re right.",
+          "Si necesitas una alternativa, predice el próximo turno. Cuéntalo solo si aciertas.");
+        actions.appendChild(tip);
+      }
     }
     if(state.role==="direct"){
       var select=el("select","");
@@ -43,6 +92,7 @@
         });
       }
       button(t("Relinquish the role","Ceder el papel"),function(){if(confirm(t("Let Lyra choose again?","¿Que Lyra vuelva a elegir?"))) send("decline");});
+      while(actions.nextSibling) actions.appendChild(actions.nextSibling);
     }
     button(t("Hide","Ocultar"),function(){hidden=true;note.textContent="";draw();});
   }
