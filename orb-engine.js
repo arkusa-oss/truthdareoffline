@@ -2174,6 +2174,11 @@ function selectPrompt(actorName) {
 // =========================
 
 function injectPromptText(text, player, target) {
+  // A quoted answer must never be parsed as a prompt, pronoun or wardrobe instruction.
+  if (text && text._clue) {
+    var quote=text._clue.quote;
+    return capitalize(player)+" — "+(quote?"“"+quote+"” ":"")+text.text.replace(/^\{actor\}, /,"");
+  }
   // Accept a prompt object — resolves the active-language text by ID
   if (text && typeof text === "object") text = getPromptText(text);
   var out = (text || "").trim();
@@ -2920,7 +2925,7 @@ function resolvePromptFlow(prompt, player, target) {
       OrbSecrets.listen(prompt,player,displayText);
     gameState.promptHistory.push({
       observer: !!prompt._observer,
-      text: displayText,
+      text: prompt._clue ? prompt.text.replace("{actor}",player) : displayText,
       player: (prompt.type === "group") ? T("player.everyone", "EVERYONE") : (player || ""),
       target: target || null,
       chapter: getCurrentChapter(),
@@ -2961,6 +2966,7 @@ function resolvePromptFlow(prompt, player, target) {
 function recordPromptCompletion(prompt, response) {
   if (!prompt) return;
   markPromptUsed(prompt.id);
+  if (prompt._clue) return;
 
   // Strategy B: track clothing-state continuity so later prompts can't contradict it.
   if ((response === "done" || response === "answered") && typeof recordClothingFromPrompt === "function") {
@@ -3199,7 +3205,7 @@ function startUndressChoice(response) {
 }
 
 function recordFeedback(response) {
-  if (typeof OrbSecrets !== "undefined") OrbSecrets.closeAnswer();
+  if (typeof OrbSecrets !== "undefined") OrbSecrets.closeAnswer(response);
   if (gameState.lastPrompt && gameState.lastPrompt._secretFinal) {
     hideFeedbackPanel();
     gameState.lastPrompt = null;
@@ -3209,7 +3215,9 @@ function recordFeedback(response) {
   // A table choice is final, without an audience vote or a penalty for passing.
   if (gameState.lastPrompt && gameState.lastPrompt._observer) {
     if (!gameState.awaitingResolution) return;
-    var result = OrbObserver.settle(gameState.lastPrompt, gameState.currentPlayer, response);
+    var result = gameState.lastPrompt._clue ?
+      OrbSecrets.settle(gameState.lastPrompt, gameState.currentPlayer, response) :
+      OrbObserver.settle(gameState.lastPrompt, gameState.currentPlayer, response);
     if (!result) return;
     hideFeedbackPanel();
     if (result !== "pass") {
@@ -3933,6 +3941,10 @@ function nextTurn() {
     }
   }
 
+  if (typeof OrbSecrets !== "undefined") {
+    var thread = OrbSecrets.callback(player);
+    if (thread) { proceedWithSelected(thread); return; }
+  }
   if (typeof OrbObserver !== "undefined") {
     var observation = OrbObserver.pick(player);
     if (observation) {

@@ -67,7 +67,7 @@ function prepare(win){
 }
 dom.reconfigure({url:'https://lyrasorb.com/play/'});
 prepare(w);
-for(const f of ['qr.js','orb-secrets.js'])vm.runInContext(fs.readFileSync(f,'utf8'),ctx)
+for(const f of ['qr.js','orb-threads.js','orb-secrets.js'])vm.runInContext(fs.readFileSync(f,'utf8'),ctx)
 var last,original=w.qrcode;
 w.qrcode=(...args)=>{var o=original(...args),add=o.addData;o.addData=x=>{last=x;add(x)};return o}
 async function wait(fn){for(let i=0;i<200;i++){if(fn())return;await new Promise(r=>setTimeout(r,80))}throw Error("Timeout "+fn)}
@@ -92,7 +92,10 @@ for(let i=0;i<3;i++){
  await wait(()=>q('.night-qr').hidden);
  click(w,'Seal my letter');
 }
-console.log("3 paired")
+await wait(()=>phones.every(p=>p.document.title.includes("Lyra") && p.document.querySelector("#letter h1")));
+assert.equal(phones[1].document.title,"Betty · Lyra");
+assert.equal(new Set(phones.map(p=>p.document.querySelector("#letter h1").textContent)).size,3);
+console.log("3 paired with named missions")
 const offers=()=>phones.filter(p=>p.document.body.textContent.includes("I accept"));
 await wait(()=>offers().length===1);
 let first=offers()[0];click(first,'Choose someone else');
@@ -130,6 +133,13 @@ click(betty,'Discard');assert.equal(betty.document.querySelector('textarea').val
 click(betty,'🎙 Speak');
 betty.capturing.onresult({results:[[{transcript:'I love dancing'}]]});
 betty.capturing.onend();
+assert(!betty.document.querySelector('#letter').textContent.includes('Forget my story'));
+const detail=betty.document.querySelector('#answer input');
+assert.equal(detail.value,'I love dancing');
+detail.value='Dancing under the stars';
+click(betty,'Remember tonight');
+await wait(()=>betty.document.getElementById('answer').textContent.includes("Clue saved"));
+assert(!q('#voiceReaction').textContent.includes('under the stars'));
 click(betty,'Simple reply · on this phone');
 assert(!q('#voiceReaction').textContent.includes("music"));
 var spoken=[];
@@ -178,6 +188,24 @@ assert.equal(ctx.__gs.lastPrompt.promptType,"truth");
 assert.equal(ctx.OrbSecrets.tablePreference(),"truth");
 assert.equal(ctx.OrbAI.buildContext("Betty",null).tablePrefers,"truth");
 console.log("simultaneous letters, personalized missions, group vote and context OK");
+// Isolate the callback scheduler from automatic turn animations.
+ctx.__gs.turnCount=8;
+ctx.__gs.followThroughQueue=null;ctx.__gs.postChainBridge=null;ctx.__gs.activeChains={};
+assert.equal(ctx.OrbSecrets.callback("Alice"),null);
+let branch=ctx.OrbSecrets.callback("Betty");
+assert(branch && branch.prompt._options);
+assert(ctx.injectPromptText(branch.prompt,"Betty",null).includes('Dancing under the stars'));
+assert.equal(ctx.OrbSecrets.settle(branch.prompt,'Betty','observe_right'),'answered');
+ctx.__gs.turnCount=9;
+assert.equal(ctx.OrbSecrets.callback("Betty"),null);
+ctx.__gs.turnCount=12;
+let payoff=ctx.OrbSecrets.callback("Betty");
+assert(payoff.prompt.text.includes("audience"));
+assert.equal(ctx.OrbSecrets.settle(payoff.prompt,"Betty","pass"),"pass");
+ctx.__gs.turnCount=16;
+assert.equal(ctx.OrbSecrets.callback("Betty"),null);
+assert(!JSON.stringify(ctx.OrbAI.buildContext("Betty",null)).includes("under the stars"));
+console.log("approved clue, player ownership, branch, delayed payoff and pass OK");
 ctx.__gs.chapterIndex=6;ctx.OrbSecrets.stage();
 await wait(()=>boss.document.body.textContent.includes('The Last Experiment'));
 click(boss,'The Last Experiment');await wait(()=>boss.document.body.textContent.includes('Queued'));

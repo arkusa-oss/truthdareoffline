@@ -23,6 +23,7 @@ GAME_FILES=(
   orb-observer.js
   qr.js
   night-channel.js
+  orb-threads.js
   orb-secrets.js
   secret.html
   answer-phone.js

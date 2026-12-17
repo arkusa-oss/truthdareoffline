@@ -1,5 +1,6 @@
 // The browser owns speech recognition. Only a reviewed answer can leave this form.
 var PhoneAnswer=(function(){
+  var onSaved=null;
   var current=null, recognition=null, timer=null, request=null;
   var root=document.getElementById("answer");
   function cancel(){
@@ -11,7 +12,7 @@ var PhoneAnswer=(function(){
     if(request){request.abort();request=null;}
   }
   function clear(){
-    cancel();current=null;root.replaceChildren();root.hidden=true;
+    cancel();onSaved=null;current=null;root.replaceChildren();root.hidden=true;
   }
   function render(turn,es,send){
     if(!turn){clear();return;}
@@ -25,8 +26,8 @@ var PhoneAnswer=(function(){
     make("h1",t("Your truth","Tu verdad"));
     make("p",turn.question);
     var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-    var hint=make("small",SR?t("Tap to speak. Your browser may process audio online. Review before sending.",
-      "Toca para hablar. El navegador puede procesar el audio en línea. Revisa antes de enviar."):
+    var hint=make("small",SR?t("Mic off until you tap Speak. Hold your phone close. Your browser may process audio online.",
+      "Micrófono apagado hasta tocar Hablar. Acerca el móvil. El navegador puede procesar el audio en línea."):
       t("Use your keyboard’s microphone or type your answer.","Usa el micrófono del teclado o escribe tu respuesta."));
     var startLabel=t("🎙 Speak","🎙 Hablar");
     var mic=button(startLabel,listen);
@@ -35,6 +36,28 @@ var PhoneAnswer=(function(){
     field.rows=3;field.maxLength=360;field.autocomplete="off";
     field.placeholder=t("Your answer…","Tu respuesta…");field.setAttribute("aria-label",field.placeholder);
     var status=make("small","");status.setAttribute("role","status");
+    var saved=!!turn.saved, waiting=false;
+    var clue=make("input","");
+    clue.type="text";clue.maxLength=72;clue.autocomplete="off";
+    clue.placeholder=t("Choose a short detail (72 characters)","Elige un detalle breve (72 caracteres)");
+    clue.setAttribute("aria-label",t("Story clue","Pista para la historia"));
+    var info=make("small","");
+    var remember=button(t("Remember tonight","Recordar esta noche"),function(){
+      if(waiting || saved || !clue.value.trim())return;
+      waiting=true;
+      send("remember",{turn:turn.id,clue:clue.value.trim()});
+      ready();
+    });
+    function updateClue(){
+      if(!saved && !waiting)clue.value=field.value.trim().length<=72?field.value.trim():"";
+    }
+    clue.oninput=function(){ready();};
+    onSaved=function(ok){
+      waiting=false;saved=ok;
+      status.textContent=ok?t("Saved. Finish your turn on the main screen.","Guardado. Termina tu turno en la pantalla principal."):
+        t("Try a different short clue.","Prueba otra pista breve.");
+      ready();
+    };
     var local=button(t("Simple reply · on this phone","Respuesta sencilla · en el móvil"),function(){answer(false);});
     var cloud=button(t("Ask Lyra · Cloudflare AI","Preguntar a Lyra · IA de Cloudflare"),function(){answer(true);});
     make("small",t("AI sends the question and edited answer to Cloudflare. Preview either reply privately before sharing.",
@@ -47,16 +70,26 @@ var PhoneAnswer=(function(){
       status.textContent=t("Sent. Finish your turn on the main screen.","Enviado. Termina tu turno en la pantalla principal.");
     });
     share.hidden=true;
-    button(t("Discard","Descartar"),function(){
-      cancel();field.value="";status.textContent="";reset();ready();
+    var discard=button(t("Discard","Descartar"),function(){
+      cancel();field.value="";updateClue();status.textContent="";reset();ready();
     });
     function reset(){preview.textContent="";share.hidden=true;share.disabled=false;}
     function ready(){
-      mic.textContent=recognition?t("Stop","Detener"):startLabel;
+      mic.textContent=recognition?t("● Listening · Stop","● Escuchando · Detener"):startLabel;
+      mic.classList.toggle("listening",!!recognition);
+      var show=!!field.value.trim() && !recognition;
+      clue.hidden=remember.hidden=!show || saved;
+      info.hidden=!show && !saved;
+      info.textContent=saved?t("Clue saved for tonight. Use Forget my story clues to clear it.","Pista guardada. Usa Olvidar mis pistas para borrarla."):
+        t("Optional. Edit the short clue above. Lyra may quote it to everyone later tonight. Save before sharing a reply.",
+          "Opcional. Edita la pista de arriba. Lyra podrá citarla ante todos esta noche. Guárdala antes de compartir la réplica.");
+      remember.disabled=waiting || !clue.value.trim() || !!request;
+      clue.disabled=waiting;
+      discard.disabled=waiting;
       mic.disabled=!!request;field.readOnly=!!(request||recognition);
       local.disabled=cloud.disabled=field.readOnly||!field.value.trim();
     }
-    field.oninput=function(){reset();status.textContent="";ready();};
+    field.oninput=function(){updateClue();reset();status.textContent="";ready();};
     ready();
     function listen(){
       if(recognition){recognition.stop();return;}
@@ -71,7 +104,8 @@ var PhoneAnswer=(function(){
           if(recognition!==r)return;
           var words=Array.from(e.results).map(function(v){return v[0].transcript;}).join(" ");
           field.value=(prefix+" "+words).trim().slice(0,360);
-          status.textContent=t("Check what I heard.","Revisa lo que escuché.");
+          updateClue();
+          status.textContent=t("Review the transcript. Remove any side talk before continuing.","Revisa el texto. Borra las conversaciones de fondo antes de continuar.");
         };
         r.onerror=function(){if(recognition===r){fail();clearTimeout(timer);recognition=null;ready();}};
         r.onend=function(){
@@ -121,5 +155,5 @@ var PhoneAnswer=(function(){
       share.hidden=false;
     }
   }
-  return {render:render,clear:clear};
+  return {render:render,clear:clear,saved:function(ok){if(onSaved)onSaved(ok);}};
 })();
