@@ -392,13 +392,20 @@
         '<input id="aiCode" type="password" autocomplete="off" placeholder="' + T("ai.code_ph", "Lyra’s code (if you were given one)") + '" />' +
       '</div>' +
       '<div class="setup-field-hint" id="aiStatus"></div>';
-    footer.parentNode.insertBefore(section, footer);
+    var host = document.getElementById("hostSettings");
+    if (host) host.appendChild(section);
+    else footer.parentNode.insertBefore(section, footer);
     statusEl = document.getElementById("aiStatus");
     var cb = document.getElementById("aiEnabled");
     var codeInput = document.getElementById("aiCode");
     var codeRow = document.getElementById("aiCodeRow");
     codeInput.value = settings.code || "";
-    function paint() { codeRow.style.display = settings.enabled ? "" : "none"; setStatus(statusText()); }
+    function paint() {
+      codeRow.style.display = settings.enabled ? "" : "none";
+      var notice = document.getElementById("cloudNotice");
+      if (notice) notice.hidden = !settings.enabled;
+      setStatus(statusText());
+    }
     cb.addEventListener("change", function() { settings.enabled = cb.checked; stats.disabledUntil = 0; stats.lastError = null; persistSettings(); paint(); });
     codeInput.addEventListener("input", function() { settings.code = codeInput.value.trim(); stats.disabledUntil = 0; stats.lastError = null; persistSettings(); paint(); });
     paint();

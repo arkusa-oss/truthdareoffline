@@ -2815,3 +2815,31 @@ body { overflow-y: auto; }
 .gender-choices button[aria-pressed="true"] {
   background:#d5c2ff; border-color:white; color:#211538; font-weight:700;
 }
+
+/* First Experiment invitation and host controls */
+.experiment-mark,.world-symbol { color:#e7c39b; letter-spacing:.14em; }
+.experiment-mark { font-size:.8rem; text-transform:uppercase; margin:10px 0; }
+.invitation { max-width:540px; }
+.fold { text-align:left; margin:10px 0; border-block:1px solid #ccb5ff30; }
+.fold summary { cursor:pointer; padding:13px 4px; color:#e5d6ff; font-weight:600; }
+.fold[open] { padding-bottom:12px; }
+.fold p { line-height:1.5; }
+.setup-card { max-width:760px; }
+.setup-card [hidden] { display:none !important; }
+.guest-extra { margin:0; align-self:end; }
+#hostSettings .setup-field { margin-top:12px; }
+#hostRole option { background:#151327; color:white; }
+.story-choice { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.story-world-btn { background:radial-gradient(ellipse at top right,#62467e55,transparent 90%),#ffffff06; }
+.story-world-btn[data-world="banquet"] { background:radial-gradient(ellipse at top right,#922a5c60,transparent 90%),#ffffff06; }
+.story-world-btn.active { border-color:#ecc590; box-shadow:inset 0 0 22px #efbb8724; }
+.world-symbol { font-size:1.5rem; }
+.story-card .rules-kicker { display:block; }
+@media(max-width:600px){
+  .story-choice { grid-template-columns:1fr; gap:6px; }
+  .story-world-btn { display:grid; grid-template-columns:32px 1fr; padding:9px 12px; }
+  .world-symbol { grid-row:1/3; align-self:center; }
+  .setup-form { grid-template-columns:1fr; gap:8px; }
+  .setup-overlay { padding:12px; }
+  .setup-card { padding:18px 16px; }
+}

@@ -66,14 +66,14 @@ var intro1 = doc.getElementById('introOverlay');
 assert('splash present', !!splash, true);
 assert('splash visible on load', splash && splash.classList.contains('is-hidden'), false);
 assert('intro page 1 hidden on load', intro1 && intro1.classList.contains('is-hidden'), true);
-assert('splash tagline (es)', q('.splash-tagline'), '¿Otra galaxia? ¿Otra dimensión? Ni ella lo dice.');
+assert('splash tagline (es)', q('.splash-tagline'), 'Crucé galaxias para entender un misterio humano. El deseo.');
 assert('splash enter (es)', byId('splashEnterBtn'), 'Entrar');
 assert('splash visual present', !!(splash && splash.querySelector('.splash-visual .splash-video')), true);
 assert('splash poster is the cover art', splash && splash.querySelector('.splash-video').getAttribute('poster'), 'orb-cover.jpg');
 
 // Static screen
-assert('setup kicker', q('.setup-kicker'), 'LYRA despierta');
-assert('setup title', q('.setup-title'), '¿Quién juega esta noche?');
+assert('setup kicker', q('.setup-kicker'), 'El primer experimento de Lyra');
+assert('setup title', q('.setup-title'), '¿Quién se suma a mi experimento?');
 assert('name label', q('label[for="playerNameInput"]'), 'Nombre');
 assert('name placeholder', q('#playerNameInput', 'placeholder'), 'Ingresa el nombre del jugador');
 assert('gender label', q('label[for="playerGenderInput"]'), 'Género');
@@ -82,19 +82,17 @@ assert('gender option female', q('#playerGenderInput option[value="female"]'), '
 assert('gender option other', q('#playerGenderInput option[value="other"]'), 'Otro');
 assert('partner label', q('label[for="playerPartnerInput"]'), 'Pareja (opcional)');
 assert('partner none', q('#playerPartnerInput option[value=""]'), 'Ninguno');
-assert('add button', q('#addPlayerBtn'), '+ Agregar Jugador');
+assert('add button', q('#addPlayerBtn'), '+ Agregar invitado');
 assert('we are', q('#setupCoupleType .setup-mode-label'), 'Somos:');
 assert('couple established', q('[data-couple-type="established"]'), 'Nos conocemos');
 assert('language label', q('#setupLanguage .setup-mode-label'), 'Idioma:');
 assert('music toggle', q('.music-toggle-label span'), 'Activar música por etapa');
 assert('vibe label', q('.setup-genre-label'), 'Ambiente musical');
 assert('genre latin', q('[data-theme="latin"] .genre-chip-name'), 'Ritmos Latinos');
-assertHas('genre latin sub keeps arrows', q('[data-theme="latin"] .genre-chip-sub'), '→');
-assert('start button', q('#startGameBtn'), 'Comenzar Juego');
-// intro page 1 sample (inline <em>/<strong> preserved)
-assertHas('intro lead keeps <em>', doc.querySelector('[data-i18n="intro.lead"]').innerHTML, '<em>');
-assertHas('intro s1 keeps <strong>', doc.querySelector('[data-i18n="intro.s1_body"]').innerHTML, '<strong>');
-assertHas('rules r2 keeps <strong>', doc.querySelector('[data-i18n="rules.r2"]').innerHTML, '<strong>');
+
+assert('start button', q('#startGameBtn'), 'Conocer a Lyra');
+assert('adult confirmation', q('[data-i18n="exp.age"]'), 'Todos los participantes, yo incluido, tenemos 18 años o más.');
+assert('invitation', byId('introContinueBtn'), 'Elige la historia de esta noche');
 
 // Dynamic — mode indicator + player list
 ctx.__gs.players = [];
@@ -112,7 +110,7 @@ assert('mode group with {n}', byId('setupModeValue'), 'Modo Grupal (3 jugadores)
 var rows = Array.prototype.slice.call(doc.querySelectorAll('#setupPlayerList .setup-player-row'));
 assert('three player rows', rows.length, 3);
 assertHas('row1 gender localized', rows[0].querySelector('.setup-player-sub').textContent, 'Mujer');
-assertHas('row1 seducer badge', rows[0].querySelector('.setup-seducer-badge').textContent, 'Seductor');
+assert('role hidden from roster', rows[0].querySelector('.setup-seducer-badge'), null);
 assertHas('row2 remembers badge', rows[1].querySelector('.setup-remembered-badge').textContent, 'Lyra te recuerda');
 assertHas('row3 partner prefix', rows[2].querySelector('.setup-player-sub').textContent, 'Pareja: Ana');
 assert('remove button', rows[0].querySelector('.setup-remove-btn').textContent.trim(), 'Quitar');
@@ -130,7 +128,7 @@ ctx.LyraVoice = { isEnabled: function () { return true; }, speak: function (titl
 var dismissed = false;
 ctx.showToast(ctx.TOAST_OPENING.title, ctx.TOAST_OPENING.message, function () { dismissed = true; }, 'toast.opening');
 assert('opening toast title (es)', byId('toastTitle'), 'Levanten sus copas.');
-assertHas('opening toast message (es)', byId('toastMessage'), 'Antes de empezar');
+assertHas('opening toast message (es)', byId('toastMessage'), 'Miren a su alrededor');
 assert('voice retains clip lookup text', voiceTitle, ctx.TOAST_OPENING.title);
 doc.getElementById('toastDismissBtn').click();
 assert('toast dismissal callback', dismissed, true);
@@ -159,10 +157,10 @@ store.orb_lang = 'en';
 ctx.__setLang('en');
 ctx.applyStaticTranslations();
 ctx.updateModeIndicator(); ctx.renderSetupPlayerList();
-assert('en title restored', q('.setup-title'), 'Who is playing tonight?');
+assert('en title restored', q('.setup-title'), 'Who’s joining my experiment?');
 assert('en placeholder restored', q('#playerNameInput', 'placeholder'), 'Enter player name');
 assert('en mode restored', byId('setupModeValue'), 'Couple Mode');
-assert('en start restored', byId('startGameBtn'), 'Start Game');
+assert('en start restored', byId('startGameBtn'), 'Meet Lyra');
 
 ctx.showToast(ctx.TOAST_OPENING.title, ctx.TOAST_OPENING.message, null, 'toast.opening');
 assert('opening toast title restored (en)', byId('toastTitle'), ctx.TOAST_OPENING.title);

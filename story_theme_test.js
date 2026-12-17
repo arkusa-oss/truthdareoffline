@@ -36,8 +36,13 @@ function q(sel) { return d.querySelector(sel); }
 function qa(sel) { return Array.prototype.slice.call(d.querySelectorAll(sel)); }
 
 // ── 1. Theme selectable, checklist renders grouped, flags persist ──
-d.getElementById('rulesAcceptBtn').click();
-check('prep ritual opens after rules', vis('storyOverlay'));
+d.getElementById('splashEnterBtn').click();
+check('invitation requires adult confirmation', d.getElementById('introContinueBtn').disabled);
+d.getElementById('ageConfirmInput').click();
+d.getElementById('introContinueBtn').click();
+check('prep opens directly after invitation', vis('storyOverlay'));
+q('#storyOverlay [data-world=""]').click();
+check('Classic skips the prep list', !q('#storyOverlay .story-checklist') && !q('#storyOverlay .story-prop-list'));
 var worldBtn = q('#storyOverlay [data-world="secret_banquet"]');
 check('Secret Banquet is a selectable world', !!worldBtn);
 worldBtn.click();
@@ -63,9 +68,13 @@ check('Other selectable', q('#playerGenderInput').value === 'other');
 add('Hans', 'male'); add('Grecia', 'female'); add('Nella', 'female');
 check('gender choices saved per player', ctx.__gs.players.map(function(p){return p.gender;}).join(',') === 'male,female,female');
 check('visible selection resets for next guest', q('.gender-choices [aria-pressed="true"]').value === 'male');
+q('#hostSettings').open = true;
+q('#hostRole').value = String(ctx.__gs.players[1].id);
+q('#hostRole').dispatchEvent(new w.Event('change'));
+check('host role stays off the roster', ctx.__gs.players[1].isSeducer && !q('#hostSettings').open && !/Seducer/.test(q('#setupPlayerList').textContent));
 d.getElementById('startGameBtn').click();
 check('arrival overlay shown before the opening toast', vis('arrivalOverlay') && d.getElementById('toastOverlay').classList.contains('is-hidden'));
-check('check-in blurb present, mechanics not revealed', /adult, flirty/.test(q('#arrivalOverlay').textContent) && !/wardrobe|stockings thread|lingerie/.test(q('#arrivalOverlay').textContent));
+check('check-in blurb present, mechanics not revealed', /18\+/.test(q('#arrivalOverlay').textContent) && !/wardrobe|stockings thread|lingerie/.test(q('#arrivalOverlay').textContent));
 var cont = qa('#arrivalOverlay .rules-enter-btn')[0];
 check('continue disabled until every guest taps', cont.disabled === true);
 qa('#arrivalOverlay .arrival-guest').forEach(function (b) { b.click(); });

@@ -50,7 +50,10 @@ function promptText() { return d.getElementById('promptText').textContent; }
 
 (async function () {
   // Setup: group of three, story on (defaults), straight to the game
-  d.getElementById('rulesAcceptBtn').click();
+  d.getElementById('splashEnterBtn').click();
+check('invitation requires adult confirmation', d.getElementById('introContinueBtn').disabled);
+d.getElementById('ageConfirmInput').click();
+d.getElementById('introContinueBtn').click();
   d.querySelector('#storyOverlay .rules-enter-btn').click();
   function add(n, g) { d.getElementById('playerNameInput').value = n; d.getElementById('playerGenderInput').value = g; d.getElementById('addPlayerBtn').click(); }
   add('Hans', 'male'); add('Grecia', 'female'); add('Nella', 'female');
@@ -61,6 +64,8 @@ function promptText() { return d.getElementById('promptText').textContent; }
   // Opening prefetch fires on Start; answer it with a prompt for whoever it asked for
   reply({ text: 'Prefetched: confess the app you open first every morning.', promptType: 'truth', target: null, intensity: 2, lyraLine: null, memoryNotes: [] });
   d.getElementById('startGameBtn').click();
+  d.querySelectorAll('.arrival-guest').forEach(function(b) { b.click(); });
+  d.querySelector('#arrivalOverlay .rules-enter-btn').click();
   await tick();
   check('prefetch sent on start', calls.length === 1);
   var pfActor = calls[0].context.actor;

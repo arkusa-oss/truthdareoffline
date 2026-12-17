@@ -4,12 +4,12 @@
 //   - other same-origin static (img/audio): STALE-WHILE-REVALIDATE (instant + self-heals)
 //   - cross-origin (Google Fonts, YouTube): PASSTHROUGH (never intercepted/cached)
 // Bump CACHE to force a clean re-cache on a breaking change.
-var CACHE = "lyra-shell-v7";
+var CACHE = "lyra-shell-v8";
 
 var CORE = [
   "./",
   "./index.html",
-  "./style.css?v=34",
+  "./style.css?v=35",
   "./manifest.webmanifest",
   "./orb-cover.jpg",
   "./icon-192.png",

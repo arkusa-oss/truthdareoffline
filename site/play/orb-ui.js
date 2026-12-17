@@ -115,7 +115,6 @@ document.addEventListener("keydown", function(e) {
   nextTurn();
 });
 if (addPlayerBtn) addPlayerBtn.addEventListener("click", addPlayerFromSetup);
-if (rulesAcceptBtn) rulesAcceptBtn.addEventListener("click", closeRulesOverlay);
 initCoupleTypeButtons();
 
 // Language switcher — lives on the cover page AND the setup screen; both
@@ -143,9 +142,7 @@ initCoupleTypeButtons();
 var introSplashEl = document.getElementById("introSplash");
 var splashEnterBtn = document.getElementById("splashEnterBtn");
 var introOverlayEl = document.getElementById("introOverlay");
-var introOverlay2El = document.getElementById("introOverlay2");
 var introContinueBtn = document.getElementById("introContinueBtn");
-var introContinueBtn2 = document.getElementById("introContinueBtn2");
 
 // Feedback link — only surfaced when a form URL is configured.
 var feedbackLink = document.getElementById("feedbackLink");
@@ -173,21 +170,19 @@ if (ageConfirmInput && introContinueBtn) {
   });
 }
 
-// Page 1 → Page 2
 if (introContinueBtn) {
   introContinueBtn.addEventListener("click", function() {
-    if (ageConfirmInput && !ageConfirmInput.checked) return;
-    if (introOverlayEl) introOverlayEl.classList.add("is-hidden");
-    if (introOverlay2El) introOverlay2El.classList.remove("is-hidden");
+    if (!ageConfirmInput || !ageConfirmInput.checked) return;
+    introOverlayEl.classList.add("is-hidden");
+    closeRulesOverlay();
   });
 }
-// Page 2 → Rules
-if (introContinueBtn2) {
-  introContinueBtn2.addEventListener("click", function() {
-    if (introOverlay2El) introOverlay2El.classList.add("is-hidden");
-    if (rulesOverlayEl) rulesOverlayEl.classList.remove("is-hidden");
-  });
-}
+
+var hostRole = document.getElementById("hostRole");
+if (hostRole) hostRole.onchange = function() {
+  gameState.players.forEach(function(p) { p.isSeducer = String(p.id) === hostRole.value; });
+  document.getElementById("hostSettings").open = false;
+};
 
 // Music bar starts hidden; OrbMusic.init() will show it if enabled
 if (startGameBtn) {
@@ -217,6 +212,7 @@ if (startGameBtn) {
     }
 
     CUSTOM_PLAYLIST_URL = "";
+    document.getElementById("hostSettings").open = false;
     closeSetupOverlay();
     resetGame();
     // Analytics: a new game begins in stage 1 (personal). No player data recorded.

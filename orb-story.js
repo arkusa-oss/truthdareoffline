@@ -644,11 +644,20 @@ var OrbStory = (function() {
       '<span class="story-world-name">' + esc(T("story.classic.name", "Classic Night")) + '</span>' +
       '<span class="story-world-tag">' + esc(T("story.classic.tagline", "Pure Truth or Dare · no props, no story")) + '</span>');
     classicBtn.type = "button"; classicBtn.setAttribute("data-world", "");
-    choice.appendChild(classicBtn);
+    choice.prepend(classicBtn);
+    var symbols = {"":"✦", banquet:"❦", secret_banquet:"☾"};
+    Array.from(choice.children).forEach(function(btn) {
+      var mark = el("span", "world-symbol", symbols[btn.dataset.world] || "✧");
+      mark.setAttribute("aria-hidden", "true");
+      btn.prepend(mark);
+    });
     card.appendChild(choice);
     function syncWorldButtons() {
       Object.keys(worldBtns).forEach(function(id) { worldBtns[id].classList.toggle("active", narrative().storyId === id); });
       classicBtn.classList.toggle("active", !narrative().storyId);
+      Array.from(choice.children).forEach(function(btn) {
+        btn.setAttribute("aria-pressed", String(btn.classList.contains("active")));
+      });
     }
 
     var body = el("div", "story-body");
@@ -658,29 +667,19 @@ var OrbStory = (function() {
       body.innerHTML = "";
       var n2 = narrative();
       if (!n2.storyId) {
-        body.appendChild(el("p", "rules-intro story-intro", esc(T("story.classic.intro", "No ritual tonight. Lyra plays it straight — seven stages, nothing to prepare. You can still bring a mystery object; she may find a use for it."))));
+        body.appendChild(el("p", "rules-intro story-intro", esc(T("story.classic.intro", "Just you, me and seven levels. No props needed."))));
         return;
       }
       var st = activeStory();
-      body.appendChild(el("p", "rules-intro story-intro", "“" + esc(T("story." + st.id + ".intro", st.intro)) + "”"));
-
-      if (typeof OrbObserver !== "undefined") {
-        var label = el("label", "rules-intro story-intro");
-        var toggle = el("input");
-        toggle.type = "checkbox";
-        toggle.id = "firstExperiment";
-        toggle.checked = n2.experiment !== false;
-        toggle.onchange = function() { narrative().experiment = toggle.checked; };
-        label.appendChild(toggle);
-        label.appendChild(document.createTextNode(GAME_LANG === "es" ?
-          " El primer experimento de Lyra · Tus elecciones se ven en la mesa y guían retos de esta noche." :
-          " Lyra’s First Experiment · Choices are visible at the table and shape tonight’s dares."));
-        body.appendChild(label);
-      }
-      var listTitle = el("div", "intro-section-title story-list-title");
-      body.appendChild(listTitle);
+      body.appendChild(el("p", "rules-intro story-intro", GAME_LANG === "es" ?
+        "Tus elecciones se ven en la mesa y pueden influir en los retos de esta noche." :
+        "Your choices are visible to the table and can shape tonight’s dares."));
+      var prep = el("details", "fold");
+      body.appendChild(prep);
+      var listTitle = el("summary", "story-list-title");
+      prep.appendChild(listTitle);
       var list = el("div", st.hostChecklist ? "story-checklist" : "story-prop-list");
-      body.appendChild(list);
+      prep.appendChild(list);
       var warnEl = el("div", "story-warn");
 
       function paintCount() {
@@ -769,7 +768,7 @@ var OrbStory = (function() {
       body.appendChild(limits);
 
       var resp = el("div", "story-response");
-      body.appendChild(resp);
+      prep.appendChild(resp);
       function paintResponse() {
         var c = readyCount();
         var txt = (c.ready === c.total)
@@ -784,10 +783,11 @@ var OrbStory = (function() {
       worldBtns[id].addEventListener("click", function() { selectStory(id); syncWorldButtons(); paintBody(); });
     });
     classicBtn.addEventListener("click", function() { selectStory(null); syncWorldButtons(); paintBody(); });
+    syncWorldButtons();
     paintBody();
 
     var footer = el("div", "story-footer");
-    var cont = el("button", "rules-enter-btn", esc(T("story.continue", "The table is set")));
+    var cont = el("button", "rules-enter-btn", esc(T("story.continue", "Add guests")));
     cont.type = "button";
     cont.addEventListener("click", function() {
       closePrep();
@@ -802,26 +802,33 @@ var OrbStory = (function() {
     var st = activeStory();
     var ac = st && st.arrivalCheck;
     var overlay = document.getElementById("arrivalOverlay");
-    if (!ac || !overlay || !gameState.players.length) { done(); return; }
+    if (!overlay || !gameState.players.length) { done(); return; }
     var card = overlay.querySelector(".arrival-card");
     overlay.classList.remove("is-hidden");
     var players = gameState.players.slice();
-    var sid = st.id;
+    var sid = st ? st.id : "classic";
 
     function stepCheckIn() {
       card.innerHTML = "";
-      card.appendChild(el("div", "rules-kicker", esc(T("story." + sid + ".gate_title", ac.gateTitle))));
-      card.appendChild(el("p", "rules-intro arrival-blurb", esc(T("story." + sid + ".invite", st.invite || ""))));
-      card.appendChild(el("p", "rules-intro arrival-blurb", esc(T("story." + sid + ".gate_line", ac.gateLine))));
+      card.appendChild(el("h2", "rules-title", GAME_LANG === "es" ? "¿Quién se apunta?" : "Who’s curious enough?"));
+      card.appendChild(el("p", "rules-intro arrival-blurb", GAME_LANG === "es" ?
+        "Toca tu nombre si tienes 18 años o más y quieres jugar. Puedes pasar o parar cuando quieras." :
+        "Tap your own name if you’re 18+ and here by choice. Pass or stop anytime."));
+      if (window.OrbAI && window.OrbAI.settings.enabled) {
+        card.appendChild(el("p", "rules-intro arrival-blurb", GAME_LANG === "es" ?
+          "IA en la nube activada. Se envían nombres, perfiles, prendas declaradas y datos de la partida." :
+          "Cloud AI is on. Names, profiles, clothing choices and game details are sent for prompt generation."));
+      }
       var grid = el("div", "arrival-guests");
-      var inSet = {};
+      var inSet = Object.create(null);
       var cont = el("button", "rules-enter-btn", esc(T("story.arrival.continue", "Everyone is in")));
       cont.type = "button"; cont.disabled = true;
       players.forEach(function(p) {
-        var b = el("button", "arrival-guest", esc(capitalize(p.name)) + " · " + esc(T("story." + sid + ".im_in", ac.imIn)));
+        var b = el("button", "arrival-guest", esc(capitalize(p.name)) + " · " + esc(GAME_LANG === "es" ? "Me apunto" : "I’m in"));
         b.type = "button"; b.setAttribute("data-guest", p.name);
         b.addEventListener("click", function() {
           inSet[p.name] = !inSet[p.name];
+          b.setAttribute("aria-pressed", String(inSet[p.name]));
           b.classList.toggle("is-in", !!inSet[p.name]);
           cont.disabled = !players.every(function(x) { return inSet[x.name]; });
         });
@@ -829,9 +836,16 @@ var OrbStory = (function() {
       });
       card.appendChild(grid);
       var actions = el("div", "arrival-actions");
+      var back = el("button", "couple-type-btn", GAME_LANG === "es" ? "Editar invitados y ajustes" : "Edit guests & settings");
+      back.type = "button";
+      back.onclick = function() {
+        overlay.classList.add("is-hidden");
+        openSetupOverlay();
+      };
       actions.appendChild(cont);
+      actions.appendChild(back);
       card.appendChild(actions);
-      cont.addEventListener("click", function() { players.forEach(function(p) { p.checkedIn = true; }); stepDress(0); });
+      cont.addEventListener("click", function() { players.forEach(function(p) { p.checkedIn = true; }); if (ac) stepDress(0); else finish(); });
     }
 
     function stepDress(i) {

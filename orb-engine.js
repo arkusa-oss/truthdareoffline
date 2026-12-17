@@ -435,40 +435,39 @@ function animatePromptBlurReveal() {
 function updateModeIndicator() {
   var modeValueEl = document.getElementById("setupModeValue");
   var count = gameState.players.length;
-  var seducerField = null;
-  try { seducerField = document.querySelector(".setup-field:has(#playerSeducerInput)"); } catch (e) {}
-  if (!seducerField) {
-    // Fallback: find the label wrapping the seducer checkbox
-    var seducerLabel = document.querySelector('label[for="playerSeducerInput"]');
-    if (seducerLabel) seducerField = seducerLabel.closest(".setup-field");
+  var role = document.getElementById("hostRole");
+  if (role) {
+    document.getElementById("roleField").hidden = count < 3;
+    role.replaceChildren();
+    var none = document.createElement("option");
+    none.value = "";
+    none.textContent = GAME_LANG === "es" ? "Sin asignar" : "Unassigned";
+    role.appendChild(none);
+    gameState.players.forEach(function(p) {
+      var opt = document.createElement("option");
+      opt.value = p.id;
+      opt.textContent = p.name;
+      role.appendChild(opt);
+      if (p.isSeducer) opt.selected = true;
+    });
   }
-
   var coupleTypeEl = document.getElementById("setupCoupleType");
   if (count === 0) {
     if (modeValueEl) modeValueEl.textContent = T("setup.mode_empty", "Add players to begin");
     if (modeValueEl) modeValueEl.className = "setup-mode-value";
-    if (seducerField) seducerField.style.display = "";
     if (coupleTypeEl) coupleTypeEl.style.display = "none";
   } else if (count === 1) {
     if (modeValueEl) modeValueEl.textContent = T("setup.mode_one", "Add one more for Couple Mode, or more for Group Mode");
     if (modeValueEl) modeValueEl.className = "setup-mode-value";
-    if (seducerField) seducerField.style.display = "";
     if (coupleTypeEl) coupleTypeEl.style.display = "none";
   } else if (count === 2) {
     if (modeValueEl) { modeValueEl.textContent = T("setup.mode_couple", "Couple Mode"); modeValueEl.className = "setup-mode-value mode-couple"; }
-    if (seducerField) seducerField.style.display = "none";
     if (coupleTypeEl) coupleTypeEl.style.display = "";
   } else {
     if (modeValueEl) { modeValueEl.textContent = T("setup.mode_group", "Group Mode ({n} players)", { n: count }); modeValueEl.className = "setup-mode-value mode-group"; }
-    if (seducerField) seducerField.style.display = "";
     if (coupleTypeEl) coupleTypeEl.style.display = "none";
   }
 
-  // Also hide/show seducer checkboxes in the player list rows
-  var seducerToggles = document.querySelectorAll(".setup-seducer-toggle");
-  seducerToggles.forEach(function(el) { el.style.display = (count === 2) ? "none" : ""; });
-  var seducerBadges = document.querySelectorAll(".setup-seducer-badge");
-  seducerBadges.forEach(function(el) { el.style.display = (count === 2) ? "none" : ""; });
 }
 
 function initCoupleTypeButtons() {
@@ -495,7 +494,7 @@ function clearSetupInputs() {
   }
   if (playerPartnerInputEl) playerPartnerInputEl.value = "";
   var objectInput = document.getElementById("playerObjectInput");
-  if (objectInput) objectInput.value = "";
+  if (objectInput) { objectInput.value = ""; objectInput.closest("details").open = false; }
   if (addPlayerBtn) addPlayerBtn.classList.remove("is-ready");
 }
 
@@ -527,26 +526,12 @@ function renderSetupPlayerList() {
     var partner = player.partnerId != null ? gameState.players.find(function(p) { return p.id === player.partnerId; }) : null;
     var row = document.createElement("div");
     row.className = "setup-player-row";
-    var seducerIndicator = player.isSeducer ? '<span class="setup-seducer-badge">' + T("setup.badge_seducer", "Seducer") + '</span>' : '';
     var rememberedIndicator = player.remembered ? '<span class="setup-remembered-badge" title="' + T("setup.remembers_title", "Lyra has played with you before") + '">' + T("setup.badge_remembers", "Lyra remembers") + '</span>' : '';
     var genderLabel = T("setup.g_" + player.gender, player.gender);
-    var partnerLabel = partner ? ' &bull; ' + T("setup.partner_prefix", "Partner: ") + partner.name : '';
+    var partnerLabel = partner ? ' &bull; ' + T("setup.partner_prefix", "Partner: ") + escapeHTML(partner.name) : '';
     var objectLabel = player.object ? ' &bull; ' + T("setup.object_prefix", "Brought: ") + escapeHTML(player.object) : '';
-    row.innerHTML = '<div class="setup-player-meta"><div class="setup-player-name">' + player.name + rememberedIndicator + '</div><div class="setup-player-sub">' + genderLabel + partnerLabel + objectLabel + seducerIndicator + '</div></div><div class="setup-player-controls"><label class="setup-seducer-toggle"><input type="checkbox" data-player-id="' + player.id + '" class="setup-seducer-checkbox"' + (player.isSeducer ? ' checked' : '') + ' /> ' + T("setup.toggle_seducer", "Seducer") + '</label><button type="button" class="setup-remove-btn" data-player-id="' + player.id + '">' + T("setup.btn_remove", "Remove") + '</button></div>';
+    row.innerHTML = '<div class="setup-player-meta"><div class="setup-player-name">' + escapeHTML(player.name) + rememberedIndicator + '</div><div class="setup-player-sub">' + genderLabel + partnerLabel + objectLabel + '</div></div><div class="setup-player-controls"><button type="button" class="setup-remove-btn" data-player-id="' + player.id + '">' + T("setup.btn_remove", "Remove") + '</button></div>';
     setupPlayerListEl.appendChild(row);
-  });
-  setupPlayerListEl.querySelectorAll(".setup-seducer-checkbox").forEach(function(checkbox) {
-    checkbox.addEventListener("change", function() {
-      var playerId = Number(checkbox.dataset.playerId);
-      var isChecked = checkbox.checked;
-      // Only one seducer allowed
-      if (isChecked) {
-        gameState.players.forEach(function(p) { p.isSeducer = false; });
-      }
-      var targetPlayer = gameState.players.find(function(p) { return p.id === playerId; });
-      if (targetPlayer) targetPlayer.isSeducer = isChecked;
-      renderSetupPlayerList();
-    });
   });
   setupPlayerListEl.querySelectorAll(".setup-remove-btn").forEach(function(btn) {
     btn.addEventListener("click", function() {
@@ -577,24 +562,15 @@ function addPlayerFromSetup() {
   var duplicate = gameState.players.some(function(p) { return (p.name || "").toLowerCase() === name.toLowerCase(); });
   if (duplicate) return;
 
-  // Check if seducer checkbox is present and checked
-  var seducerCheckbox = document.getElementById("playerSeducerInput");
-  var isSeducer = seducerCheckbox && seducerCheckbox.checked;
-
   // Mystery object (story mode): something the player brought to the table
   var objectInput = document.getElementById("playerObjectInput");
   var mysteryObject = objectInput ? objectInput.value.trim().slice(0, 40) : "";
 
   var pronouns = getPronouns(gender);
-  var newPlayer = { id: getNextPlayerId(), name: name, gender: gender, pronouns: pronouns, partnerId: partnerId || null, partner: null, isSeducer: isSeducer || false, score: 0, streak: 0, object: mysteryObject || null };
+  var newPlayer = { id: getNextPlayerId(), name: name, gender: gender, pronouns: pronouns, partnerId: partnerId || null, partner: null, isSeducer: false, score: 0, streak: 0, object: mysteryObject || null };
   if (partnerId) {
     var partnerObj = gameState.players.find(function(p) { return p.id === partnerId; });
     if (partnerObj) newPlayer.partner = partnerObj.name;
-  }
-
-  // Only one player can be the seducer — clear from others if this one is marked
-  if (isSeducer) {
-    gameState.players.forEach(function(p) { p.isSeducer = false; });
   }
 
   gameState.players.push(newPlayer);
@@ -622,6 +598,12 @@ function addPlayerFromSetup() {
 }
 
 function openSetupOverlay() {
+  var experiment = document.getElementById("firstExperiment");
+  if (experiment && gameState.narrative) {
+    document.getElementById("experimentSetting").hidden = !gameState.narrative.storyId;
+    experiment.checked = gameState.narrative.experiment !== false;
+    experiment.onchange = function() { gameState.narrative.experiment = experiment.checked; };
+  }
   if (setupOverlayEl) { setupOverlayEl.classList.remove("is-hidden"); document.body.classList.add("setup-open"); }
   // Hide rules overlay if it's still showing
   if (rulesOverlayEl) rulesOverlayEl.classList.add("is-hidden");
@@ -4144,7 +4126,7 @@ function closeRulesOverlay() {
 // Toast messages for different game moments
 var TOAST_OPENING = {
   title: "Raise your glasses.",
-  message: "Before we begin — a toast. Look at the people around you. Tonight, you promise to be honest, to be brave, and to be good sports. Whatever happens... stays between us."
+  message: "Look around. Who will surprise you tonight? Keep that prediction to yourself. For now."
 };
 
 var TOAST_STAGE_MESSAGES = {
