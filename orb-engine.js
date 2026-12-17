@@ -496,34 +496,9 @@ function clearSetupInputs() {
     playerGenderInputEl.value = "male";
     if (playerGenderInputEl.hidden) playerGenderInputEl.dispatchEvent(new Event("change"));
   }
-  if (playerPartnerInputEl) playerPartnerInputEl.value = "";
   var objectInput = document.getElementById("playerObjectInput");
   if (objectInput) { objectInput.value = ""; objectInput.closest("details").open = false; }
   if (addPlayerBtn) addPlayerBtn.classList.remove("is-ready");
-}
-
-function refreshPartnerOptions() {
-  if (!playerPartnerInputEl) return;
-  var currentValue = playerPartnerInputEl.value;
-  playerPartnerInputEl.disabled = !gameState.players.length;
-  playerPartnerInputEl.replaceChildren();
-  var blank=document.createElement("option");
-  blank.value="";
-  blank.textContent=gameState.players.length ? T("setup.partner_none","None") :
-    (GAME_LANG==="es"?"Añade un nombre primero":"Add a name first");
-  playerPartnerInputEl.appendChild(blank);
-  gameState.players.forEach(function(player) {
-    if (player.partnerId != null) return;
-    var option = document.createElement("option");
-    option.value = String(player.id);
-    option.textContent = player.name;
-    playerPartnerInputEl.appendChild(option);
-  });
-  var found = false;
-  for (var i = 0; i < playerPartnerInputEl.options.length; i++) {
-    if (playerPartnerInputEl.options[i].value === currentValue) { found = true; break; }
-  }
-  playerPartnerInputEl.value = found ? currentValue : "";
 }
 
 function renderSetupPlayerList() {
@@ -567,7 +542,6 @@ function renderSetupPlayerList() {
         player.partnerId=next?next.id:null;
         player.partner=next?next.name:null;
         if(next){next.partnerId=player.id;next.partner=player.name;}
-        refreshPartnerOptions();
         renderSetupPlayerList();
       };
       row.querySelector(".setup-player-meta").appendChild(select);
@@ -582,7 +556,6 @@ function renderSetupPlayerList() {
         if (p.partnerId === playerId) return Object.assign({}, p, { partnerId: null, partner: null });
         return p;
       });
-      refreshPartnerOptions();
       renderSetupPlayerList();
       updateModeIndicator();
     });
@@ -598,7 +571,6 @@ function getPronouns(gender) {
 function addPlayerFromSetup() {
   var name = (playerNameInputEl ? playerNameInputEl.value : "").trim();
   var gender = (playerGenderInputEl ? playerGenderInputEl.value : "other").toLowerCase();
-  var partnerId = playerPartnerInputEl && playerPartnerInputEl.value ? Number(playerPartnerInputEl.value) : null;
   if (!name) return;
   var duplicate = gameState.players.some(function(p) { return (p.name || "").toLowerCase() === name.toLowerCase(); });
   if (duplicate) return;
@@ -608,21 +580,8 @@ function addPlayerFromSetup() {
   var mysteryObject = objectInput ? objectInput.value.trim().slice(0, 40) : "";
 
   var pronouns = getPronouns(gender);
-  var newPlayer = { id: getNextPlayerId(), name: name, gender: gender, pronouns: pronouns, partnerId: partnerId || null, partner: null, isSeducer: false, score: 0, streak: 0, object: mysteryObject || null };
-  if (partnerId) {
-    var partnerObj = gameState.players.find(function(p) { return p.id === partnerId; });
-    if (!partnerObj || partnerObj.partnerId!=null) return;
-    newPlayer.partner = partnerObj.name;
-  }
-
+  var newPlayer = { id: getNextPlayerId(), name: name, gender: gender, pronouns: pronouns, partnerId: null, partner: null, isSeducer: false, score: 0, streak: 0, object: mysteryObject || null };
   gameState.players.push(newPlayer);
-  if (partnerId) {
-    gameState.players = gameState.players.map(function(p) {
-      if (p.id === partnerId) return Object.assign({}, p, { partnerId: newPlayer.id, partner: newPlayer.name });
-      return p;
-    });
-  }
-
   // Lyra's memory: rehydrate if she has seen this player before
   try {
     if (typeof LyraMemory !== "undefined" && LyraMemory.hasPlayer(name)) {
@@ -632,7 +591,6 @@ function addPlayerFromSetup() {
     }
   } catch (e) { console.warn("LyraMemory restore failed", e); }
 
-  refreshPartnerOptions();
   renderSetupPlayerList();
   updateModeIndicator();
   clearSetupInputs();
@@ -650,7 +608,6 @@ function openSetupOverlay() {
   // Hide rules overlay if it's still showing
   if (rulesOverlayEl) rulesOverlayEl.classList.add("is-hidden");
   renderSetupPlayerList();
-  refreshPartnerOptions();
 }
 
 function closeSetupOverlay() {

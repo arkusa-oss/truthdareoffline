@@ -50,7 +50,7 @@
     box.replaceChildren();
     if(!state || !online) return;
     link.textContent=state.name+" · "+t("Connected","En línea");
-    if(!state.answer && !state.check) el("small",t("Waiting for your next truth…","Esperando tu próxima verdad…"));
+    if(!state.answer && !state.check) el("small",t("Waiting for your turn…","Esperando tu turno…"));
     if(hidden){button(t("Open my letter","Abrir mi carta"),function(){hidden=false;draw();});return;}
     if(state.memoryCount){
       var forget=el("button",t("Forget my story clues","Olvidar mis pistas")+" · "+state.memoryCount);

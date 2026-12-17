@@ -125,6 +125,20 @@ ctx.nextTurn();
 assert.equal(ctx.__gs.currentPlayer,'Betty');assert.equal(ctx.__gs.lastPrompt.promptType,'truth');
 console.log('manual truth OK')
 const betty=phones[1];
+if(process.env.CHOICE){
+  const gs=ctx.__gs;
+  ctx.OrbSecrets.closeAnswer();
+  gs.turnCount++;
+  const obs=ctx.OrbObserver.pick("Betty").prompt;
+  gs.lastPrompt=obs;
+  ctx.OrbSecrets.listen(obs,"Betty","Choose");
+  await wait(()=>betty.document.querySelectorAll("#answer button").length===3);
+  assert(!q("#tableTalk .holdMic"));
+  betty.document.querySelector("#answer button").click();
+  await wait(()=>gs.narrative.observer.people.Betty.answers.style);
+  assert.equal(gs.narrative.observer.people.Betty.answers.style,obs._options[0].response.slice(8));
+  console.log("one tap saved");process.exit(0);
+}
 await wait(()=>betty.document.querySelector('#answer textarea'));
 assert(phones[0].document.querySelector('#answer').hidden && phones[2].document.querySelector('#answer').hidden);
 if(process.env.HOLD){
@@ -139,6 +153,10 @@ if(process.env.HOLD){
     ctx.OrbSecrets.listen(ctx.__gs.lastPrompt,"Betty","What makes you smile?");
   }
   const pointer=type=>device.document.querySelector('.holdMic').dispatchEvent(new device.MouseEvent(type,{button:0}));
+  pointer("pointerdown");
+  device.capturing.onerror({error:"not-allowed"});
+  assert(device.document.querySelector(".holdMic").parentNode.querySelector("details").open);
+  assert(device.document.querySelector("[role=alert]").textContent.includes("Allow microphone"));
   pointer("pointerdown");
   device.capturing.onresult({results:[[{transcript:"noise"}]]});
   device.dispatchEvent(new device.Event("blur"));pointer("pointerup");
@@ -191,6 +209,10 @@ boss.document.querySelector('select').value='2';
 click(boss,'Dare');await wait(()=>boss.document.body.textContent.includes('Queued'));
 ctx.__gs.followThroughQueue={actor:'Alice'};assert.equal(ctx.OrbSecrets.take(),null);ctx.__gs.followThroughQueue=null;
 ctx.__gs.awaitingResolution=false;ctx.nextTurn();assert.equal(ctx.__gs.lastPrompt.promptType,'dare');
+if(ctx.__gs.lastPrompt.type!=="group" && !ctx.isSpinnerPrompt(ctx.__gs.lastPrompt)){
+  await wait(()=>q("#tableTalk .holdMic"));
+  await wait(()=>betty.document.querySelector("#answer .holdMic"));
+}
 click(boss,'Plot twist');await wait(()=>boss.document.body.textContent.includes('Give someone else'));boss.document.querySelector('select').value='1';
 click(boss,'Plot twist');await wait(()=>boss.document.body.textContent.includes('Queued'));
 click(boss,'Lyra decides · clear choice');await wait(()=>boss.document.querySelector('#notice').textContent==='Lyra decides.');

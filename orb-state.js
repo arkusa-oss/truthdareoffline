@@ -110,7 +110,6 @@ const orbNameWheelEl = document.getElementById("orbNameWheel");
 const setupOverlayEl = document.getElementById("setupOverlay");
 const playerNameInputEl = document.getElementById("playerNameInput");
 const playerGenderInputEl = document.getElementById("playerGenderInput");
-const playerPartnerInputEl = document.getElementById("playerPartnerInput");
 const addPlayerBtn = document.getElementById("addPlayerBtn");
 const setupPlayerListEl = document.getElementById("setupPlayerList");
 const startGameBtn = document.getElementById("startGameBtn");

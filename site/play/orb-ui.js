@@ -117,7 +117,6 @@ document.addEventListener("keydown", function(e) {
 });
 if (addPlayerBtn) addPlayerBtn.addEventListener("click", addPlayerFromSetup);
 initCoupleTypeButtons();
-refreshPartnerOptions();
 
 // Language switcher — lives on the cover page AND the setup screen; both
 // groups stay in sync. Persists across sessions via localStorage.

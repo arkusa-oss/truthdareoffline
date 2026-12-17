@@ -1,12 +1,12 @@
 // One gesture owns one recognition session. Late browser events cannot submit a cancelled turn.
 var LyraHold=(function(){
-  function mount(root,es,submit){
+  function mount(root,es,submit,dare){
     function t(en,sp){return es?sp:en;}
     root.innerHTML='<button type="button" class="holdMic"></button><small role="status"></small><details><summary></summary><form><input autocomplete="off" maxlength="360" required><button></button></form></details>';
     root.style.cssText="pointer-events:auto;position:relative;max-width:95%;margin:4px auto;color:#ffe7c0;text-align:center;line-height:1.3;font-size:14px";
     var mic=root.querySelector("button"),note=root.querySelector("small"),form=root.querySelector("form"),input=form.querySelector("input");
     var SR=window.SpeechRecognition||window.webkitSpeechRecognition,run=null;
-    var label=t("🎙 Hold to answer","🎙 Mantén para responder");
+    var label=dare?t("🎙 Hold to react","🎙 Mantén para reaccionar"):t("🎙 Hold to answer","🎙 Mantén para responder");
     mic.textContent=label;
     mic.style.cssText="touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;display:block;margin:auto;background:#502165;color:white;border:1px solid #eac388;border-radius:26px;padding:12px 22px;font:bold 17px sans-serif;cursor:pointer";
     note.style.display="block";
@@ -17,6 +17,7 @@ var LyraHold=(function(){
     form.querySelector("button").textContent=t("Send","Enviar");
     if(!SR){mic.style.display="none";root.querySelector("details").open=true;
       note.textContent=t("Type or dictate. Send shares the question and answer with Cloudflare AI. Lyra may quote you tonight.","Escribe o dicta. Enviar comparte pregunta y respuesta con la IA de Cloudflare. Lyra puede citarte esta noche.");}
+    if(dare)note.textContent=t("Optional. Browser may process audio online. Send or release shares dare + reply with Cloudflare AI. Slide away to cancel.","Opcional. El navegador puede procesar audio en línea. Enviar o soltar comparte reto y respuesta con la IA de Cloudflare. Desliza fuera para cancelar.");
     function cancel(){
       var r=run;run=null;
       if(!r)return;
@@ -29,8 +30,24 @@ var LyraHold=(function(){
       if(!text){mic.textContent=t("Nothing heard · Hold again","No te oí · Mantén de nuevo");return;}
       submit(text);
     }
+    function fail(code){
+      cancel();
+      var messages={
+        "not-allowed":t("Allow microphone access for this site and browser.","Permite el micrófono para este sitio y navegador."),
+        "service-not-allowed":t("Speech recognition is blocked here. Try a regular browser window.","Reconocimiento bloqueado. Prueba otra ventana del navegador."),
+        "audio-capture":t("No mic available. Check your sound input.","No hay micro disponible. Revisa la entrada de sonido."),
+        "network":t("Speech service unavailable. Try another browser or dictate below.","Servicio de voz no disponible. Prueba otro navegador o dicta abajo."),
+        "no-speech":t("Nothing heard. Try speaking closer.","No te oí. Acércate al micro.")
+      };
+      mic.textContent=label;
+      error.textContent=messages[code]||t("Speech unavailable. Type or dictate below.","Voz no disponible. Escribe o dicta abajo.");
+      root.querySelector("details").open=true;
+    }
+    var error=document.createElement("div");
+    error.setAttribute("role","alert");note.after(error);
     function start(id){
       if(run||!SR)return;
+      error.textContent="";
       try{
         var sr=new SR(),r=run={sr:sr,id:id,text:""};
         sr.lang=es?"es-ES":"en-US";sr.continuous=true;sr.interimResults=false;
@@ -38,11 +55,12 @@ var LyraHold=(function(){
           if(run!==r)return;
           r.text=Array.from(e.results).filter(function(x){return x.isFinal!==false;}).map(function(x){return x[0].transcript;}).join(" ");
         };
-        sr.onerror=function(){if(run===r){cancel();mic.textContent=t("Check mic · Hold again","Revisa el micro · Reintenta");}};
-        sr.onend=function(){if(run!==r)return;r.ended=true;if(r.released)send(r.text);else mic.textContent=t("Mic stopped · Release","Micro apagado · Suelta");};
-        mic.textContent=t("● Listening…","● Escuchando…");
+        sr.onstart=function(){if(run===r&&!r.released)mic.textContent=t("● Listening…","● Escuchando…");};
+        sr.onerror=function(e){if(run===r)fail(e.error);};
+        sr.onend=function(){if(run!==r)return;r.ended=true;if(!r.text.trim())return fail("no-speech");if(r.released)send(r.text);else mic.textContent=t("Mic stopped · Release","Micro apagado · Suelta");};
+        mic.textContent=t("Starting mic…","Activando micro…");
         r.timer=setTimeout(cancel,30000);sr.start();
-      }catch(e){cancel();root.querySelector("details").open=true;}
+      }catch(e){fail(e.name==="NotAllowedError"?"not-allowed":e.name);}
     }
     function release(id){
       var r=run;if(!r||id!==r.id||r.released)return;

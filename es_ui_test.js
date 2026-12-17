@@ -80,8 +80,6 @@ assert('gender label', q('label[for="playerGenderInput"]'), 'Género');
 assert('gender option male', q('#playerGenderInput option[value="male"]'), 'Hombre');
 assert('gender option female', q('#playerGenderInput option[value="female"]'), 'Mujer');
 assert('gender option other', q('#playerGenderInput option[value="other"]'), 'Otro');
-assert('partner label', q('label[for="playerPartnerInput"]'), 'Pareja (opcional)');
-assert('partner none', q('#playerPartnerInput option[value=""]'), 'Ninguno');
 assert('add button', q('#addPlayerBtn'), '+ Agregar invitado');
 assert('we are', q('#setupCoupleType .setup-mode-label'), 'Somos:');
 assert('couple established', q('[data-couple-type="established"]'), 'Nos conocemos');
